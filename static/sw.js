@@ -4,7 +4,7 @@
    - Il guscio dell'app viene servito subito dalla cache, anche offline.
    - All'avvio gli asset vengono confrontati con la rete; se cambiano, la pagina si ricarica.
    - /api/* non passa mai di qui: i dati personali sono gestiti in IndexedDB per account. */
-const CACHE = "betterviva-v9";
+const CACHE = "betterviva-v10";
 const SHELL = [
   "/",
   "/static/style.css", "/static/home.js", "/static/grades.js", "/static/absences.js", "/static/noticeboard.js", "/static/calendar.js", "/static/sheet.js", "/static/setup.js", "/static/settings.js", "/static/notifications.js", "/static/app.js", "/static/pwa.js",

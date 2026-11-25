@@ -31,6 +31,8 @@ const Home = (() => {
   const mix = (t) => `rgb(${MUTED.map((m, i) => Math.round(m + (WHITE[i] - m) * t)).join(",")})`;
   const clamp = (n) => Math.max(0, Math.min(items.length - 1, n));
   const isoDate = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+  // "Oggi" è la data del dispositivo, non quella dei dati: con la cache i dati possono essere di giorni fa
+  const localToday = () => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); };
   const key = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const shiftDate = (d, days) => { const out = new Date(d); out.setDate(out.getDate() + days); return out; };
   const dayOffset = (from, to) => Math.round((Date.UTC(to.getFullYear(), to.getMonth(), to.getDate()) - Date.UTC(from.getFullYear(), from.getMonth(), from.getDate())) / 864e5);
@@ -368,7 +370,8 @@ const Home = (() => {
   function render(data, tt, selectedDate = null, preserveEventsScroll = false) {
     const savedEventsScroll = preserveEventsScroll ? list.scrollTop : null;
     homeData = data;
-    const today = isoDate(data.today);
+    const today = localToday();
+    data.today = key(today);             // anche il calendario evidenzia il giorno corretto
     yearStart = isoDate(data.start);
     yearEnd = isoDate(data.end);
     const lastStart = lastWindowStart();
@@ -461,7 +464,7 @@ const Home = (() => {
 
   function goToToday() {
     if (!homeData) return;
-    const today = isoDate(homeData.today);
+    const today = localToday();
     ensureWindowForDay(dayOffset(yearStart, today));
     const index = clamp(dayOffset(windowStart, today));
     goTo(index);

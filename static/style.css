@@ -53,6 +53,12 @@ body {
 .top-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; }
 .brand { display: flex; flex: 1; flex-direction: column; align-items: flex-start; min-width: 0; }
 .logo { font-family: "Dongle", sans-serif; font-size: 35px; line-height: 41px; color: rgba(255,255,255,.92); }
+.logo-row { display: flex; align-items: center; gap: 8px; }
+.beta-badge {
+  padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,.2);
+  color: rgba(255,255,255,.92); font-size: .62rem; font-weight: 700; letter-spacing: .06em;
+  text-transform: uppercase; line-height: 1.3;
+}
 .sync-status { color: rgba(255,255,255,.78); font-size: .72rem; line-height: 1.2; }
 .connection-toast {
   position: fixed; z-index: 20; inset: auto 16px calc(env(safe-area-inset-bottom, 0px) + 18px);
