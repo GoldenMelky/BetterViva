@@ -14,6 +14,22 @@ class ProfileSelectionError(RuntimeError):
     """Raised when the account does not contain a valid student profile."""
 
 
+class WrongCredentialsError(ValueError):
+    """Spaggiari ha rifiutato le credenziali (conta nel suo contatore di tentativi falliti)."""
+
+
+def login_only(username: str, password: str) -> bool:
+    """Fa solo la POST di login, senza le chiamate successive di `Utente`.
+
+    Serve a eseguire un login riuscito che azzera il contatore di tentativi
+    falliti di Spaggiari per l'IP del server. Restituisce True se il login è
+    riuscito; solleva `requests.RequestException` in caso di errore di rete.
+    """
+    body = json.dumps({"ident": None, "pass": password, "uid": username})
+    req = requests.post(apiUrl + "/auth/login", data=body, headers=headers, timeout=15)
+    return req.ok and "WrongCredentials" not in req.text and "token" in req.text
+
+
 class Utente:
     def __init__(self, username: str = "", password: str = ""):
         # Controlla che username e password siano forniti
@@ -29,7 +45,7 @@ class Utente:
         # Effettua una richiesta POST all'endpoint di login con le credenziali fornite
         req = requests.post(endpoint, data=body, headers=headers, timeout=15)
         if "WrongCredentials" in req.text:
-            raise ValueError("Wrong username or password.")
+            raise WrongCredentialsError("Wrong username or password.")
         self.login = json.loads(req.text)  # Salva la risposta del login
         # Header propri di questa istanza, senza toccare quello globale (condiviso tra utenti)
         self.headers = {**headers, "Z-Auth-Token": self.login["token"]}

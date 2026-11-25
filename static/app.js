@@ -60,7 +60,30 @@ async function loadCredentials() {
 // Errore di una richiesta di login (rete, 429, 5xx, credenziali rifiutate).
 // `invalid` è vero solo se il server ha risposto 401 (credenziali rifiutate).
 class LoginError extends Error {
-  constructor(message, invalid = false) { super(message); this.invalid = invalid; }
+  constructor(message, invalid = false, badUsername = false) {
+    super(message); this.invalid = invalid; this.badUsername = badUsername;
+  }
+}
+
+// Codice utente ClasseViva (lettera + 8 numeri + lettera) oppure email: stesso controllo del backend.
+const USERNAME_CODE_RE = /^[A-Za-z][0-9]{8}[A-Za-z]$/;
+const USERNAME_EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+function isValidUsername(username) {
+  return USERNAME_CODE_RE.test(username) || USERNAME_EMAIL_RE.test(username);
+}
+
+// Frase che spiega cosa manca, per i casi più comuni (di solito la lettera finale)
+function usernameHint(username) {
+  if (/^[A-Za-z][0-9]{8}$/.test(username)) return "Sembra che manchi la lettera finale.";
+  if (/^[0-9]{8}[A-Za-z]$/.test(username)) return "Sembra che manchi la lettera iniziale.";
+  if (/^[0-9]{8}$/.test(username)) return "Sembra che manchino la lettera iniziale e quella finale.";
+  return "";
+}
+
+function showUsernameHelp(username = "") {
+  $("username-help-hint").textContent = usernameHint(username);
+  const dialog = $("username-help-dialog");
+  if (!dialog.open) dialog.showModal();
 }
 // La sessione non è rinnovabile: serve il form di login. Si lancia SOLO per un
 // 401 sul login o se non ci sono credenziali salvate, mai per errori del server.
@@ -134,7 +157,7 @@ async function postLogin(username, password) {
     throw new LoginError("Connessione non riuscita. Controlla la rete e riprova.");
   }
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new LoginError(body.detail || "Accesso non riuscito.", res.status === 401);
+  if (!res.ok) throw new LoginError(body.detail || "Accesso non riuscito.", res.status === 401 || res.status === 400, res.status === 400);
   return body;
 }
 
@@ -700,6 +723,11 @@ $("login-form").addEventListener("submit", async (e) => {
   try {
     const username = $("username").value.trim();
     const password = $("password").value;
+    // "testuser" è l'utente di prova gestito dal backend
+    if (username !== "testuser" && !isValidUsername(username)) {
+      showUsernameHelp(username);
+      throw new LoginError("Il codice utente non è nel formato corretto.");
+    }
     await postLogin(username, password);
     if ($("remember").checked) await saveCredentials(username, password);
     else await dbClear();
@@ -713,6 +741,7 @@ $("login-form").addEventListener("submit", async (e) => {
     await enter();
   } catch (err) {
     showLogin(err.message);
+    if (err.badUsername) showUsernameHelp($("username").value.trim());
   } finally {
     btn.disabled = false;
     btn.textContent = "Accedi";
@@ -734,6 +763,7 @@ $("feedback-button").addEventListener("click", () => {
   $("feedback-dialog").showModal();
   $("feedback-message").focus();
 });
+$("username-help-close").addEventListener("click", () => $("username-help-dialog").close());
 $("feedback-close").addEventListener("click", () => $("feedback-dialog").close());
 $("feedback-dialog").addEventListener("close", () => {
   $("feedback-form").reset();

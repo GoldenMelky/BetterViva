@@ -29,7 +29,7 @@ import db
 import grades
 import overrides
 import timetable
-from classeviva import ProfileSelectionError, Utente
+from classeviva import ProfileSelectionError, Utente, WrongCredentialsError, login_only
 from events import build_events
 
 log = logging.getLogger("betterviva")
@@ -46,6 +46,12 @@ db.init_db()
 sessions: dict[str, dict] = {}         # sid -> {user: Utente, name, expires}
 attempts: dict[str, list[float]] = {}  # ip -> timestamp dei tentativi di login
 feedback_attempts: dict[str, list[float]] = {}
+# Spaggiari blocca per un'ora l'IP dopo 5 login falliti, e tutti gli utenti
+# escono dallo stesso IP del server. Un login riuscito azzera il suo contatore:
+# dopo FAILED_LOGIN_RESET_EVERY errori di fila ne facciamo uno con l'utente di test.
+FAILED_LOGIN_RESET_EVERY = 2
+failed_logins = 0
+failed_logins_lock = threading.Lock()
 feedback_attempts_lock = threading.Lock()
 me_state_cache: dict[str, dict] = {}
 me_state_lock = threading.RLock()
@@ -76,6 +82,48 @@ def update_me_state(student_id: str, *, options: dict | None = None) -> None:
 class Credentials(BaseModel):
     username: str
     password: str
+
+
+# Codice utente ClasseViva (es. S1234567X): lettera, 8 cifre, lettera; oppure un'email
+USERNAME_CODE_RE = re.compile(r"[A-Za-z][0-9]{8}[A-Za-z]")
+USERNAME_EMAIL_RE = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
+
+
+def valid_username(username: str) -> bool:
+    """True se il nome utente ha il formato di un codice ClasseViva o di un'email."""
+    return bool(USERNAME_CODE_RE.fullmatch(username) or USERNAME_EMAIL_RE.fullmatch(username))
+
+
+def note_login_result(ok: bool) -> None:
+    """Aggiorna il contatore dei login falliti verso Spaggiari.
+
+    Un login riuscito lo azzera (come fa Spaggiari). Dopo
+    `FAILED_LOGIN_RESET_EVERY` errori di fila esegue un login con le
+    credenziali di test del .env per azzerare il contatore di Spaggiari prima
+    che scatti il blocco dell'IP.
+    """
+    global failed_logins
+    with failed_logins_lock:
+        if ok:
+            failed_logins = 0
+            return
+        failed_logins += 1
+        if failed_logins < FAILED_LOGIN_RESET_EVERY:
+            return
+        failed_logins = 0
+    username, password = os.getenv("BV_TESTUSER"), os.getenv("BV_TESTPASS")
+    if not username or not password:
+        log.warning("BV_TESTUSER/BV_TESTPASS mancanti: impossibile azzerare i login falliti")
+        return
+    try:
+        reset_ok = login_only(username, password)
+    except requests.RequestException as e:
+        log.warning("Login di test per azzerare i tentativi falliti non riuscito: %s", e)
+        reset_ok = False
+    if not reset_ok:
+        # riprova al prossimo errore invece di aspettare altri tentativi falliti
+        with failed_logins_lock:
+            failed_logins = FAILED_LOGIN_RESET_EVERY - 1
 
 
 class SubjectIn(BaseModel):
@@ -221,21 +269,28 @@ def login(creds: Credentials, request: Request, response: Response):
     Solleva HTTP 401 per credenziali errate e HTTP 502 se ClasseViva non è
     raggiungibile o restituisce dati inattesi.
     """
-    check_rate(client_ip(request))
     testuser = False
     if creds.username.strip() == "testuser":
         testuser = True
         # Simula un utente valido per test
         creds.username = os.getenv("BV_TESTUSER")
         creds.password = os.getenv("BV_TESTPASS")
+    elif not valid_username(creds.username.strip()):
+        # Non arriva a Spaggiari, quindi non conta come tentativo né nel limite per IP
+        raise HTTPException(400, "Codice utente non valido: serve una lettera, 8 numeri e una lettera (oppure un'email).")
+    check_rate(client_ip(request))
     try:
         user = Utente(creds.username.strip(), creds.password)
     except (requests.RequestException, KeyError, json.JSONDecodeError, ProfileSelectionError) as e:
         # JSONDecodeError è un ValueError: va gestito prima del ramo sotto
         print(e)
         raise HTTPException(502, "ClasseViva non è raggiungibile o ha risposto in modo inatteso. Riprova più tardi.")
+    except WrongCredentialsError:
+        note_login_result(False)
+        raise HTTPException(401, "Username o password non corretti.")
     except ValueError:
         raise HTTPException(401, "Username o password non corretti.")
+    note_login_result(True)
 
     # Ripulisce le sessioni scadute e quella precedente di questo browser
     now = time.time()

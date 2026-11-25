@@ -1053,6 +1053,30 @@ button.primary { padding: 11px 22px; font: inherit; font-size: 1rem; color: var(
 .feedback-actions .primary { background: var(--red); }
 .feedback-actions button:disabled { opacity: .55; cursor: default; }
 
+/* Popup "come si scrive il codice utente" */
+.username-help-dialog {
+  width: min(440px, calc(100% - 32px)); max-height: 90vh; padding: 24px;
+  border: 1px solid var(--line); border-radius: 24px; color: var(--text);
+  background: var(--card); box-shadow: 0 8px 32px #0008; overflow-y: auto;
+}
+.username-help-dialog::backdrop { background: #0009; }
+.username-help-dialog h2 { margin: 0; font-size: 1.4rem; font-weight: 500; text-align: center; }
+.username-help-hint { margin: 10px 0 0; color: var(--error); font-size: .9rem; text-align: center; }
+.username-help-hint:empty { display: none; }
+.username-help-label { margin: 18px 0 0; color: var(--soft); font-size: .9rem; text-align: center; }
+.username-help-example {
+  margin: 8px 0 14px; font-size: clamp(1.9rem, 9vw, 2.6rem); font-weight: 400;
+  letter-spacing: .04em; text-align: center; font-variant-numeric: tabular-nums;
+}
+.username-help-example strong { color: var(--red-hi); font-weight: 800; }
+.username-help-text { margin: 8px 0 0; font-size: .92rem; line-height: 1.45; text-align: center; }
+.username-help-details { margin-top: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface-2); }
+.username-help-details summary { padding: 12px 14px; cursor: pointer; font-size: .92rem; }
+.username-help-steps { margin: 0; padding: 0 14px 12px 34px; color: var(--soft); font-size: .88rem; line-height: 1.5; }
+.username-help-media { margin: 0 14px 14px; overflow: hidden; border-radius: 12px; }
+.username-help-media[hidden] { display: none; }
+.username-help-media img, .username-help-media video { display: block; width: 100%; height: auto; }
+
 /* Bottom sheet: scheda dei giorni del calendario e degli eventi */
 body.sheet-open { overflow: hidden; }
 .notifications-dialog {

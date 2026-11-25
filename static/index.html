@@ -64,6 +64,27 @@
       </div>
     </form>
   </dialog>
+  <dialog id="username-help-dialog" class="username-help-dialog" aria-labelledby="username-help-title">
+    <h2 id="username-help-title">Codice utente non valido</h2>
+    <p id="username-help-hint" class="username-help-hint"></p>
+    <p class="username-help-label">Il codice utente si scrive così:</p>
+    <p class="username-help-example" aria-label="Una lettera, otto numeri e una lettera"><strong>A</strong>12345678<strong>B</strong></p>
+    <p class="username-help-text">Una <strong>lettera</strong>, <strong>8 numeri</strong> e una <strong>lettera</strong> finale. In alternativa puoi usare la tua email.</p>
+    <p class="username-help-text">Lo trovi su ClasseViva web: <strong>Nuova interfaccia → Utente</strong>.</p>
+    <details class="username-help-details">
+      <summary>Mostra come trovarlo</summary>
+      <ol class="username-help-steps">
+        <li>Apri ClasseViva e vai sulla sezione web.</li>
+        <li>Passa alla <strong>Nuova interfaccia</strong>.</li>
+        <li>Apri il tuo <strong>Utente</strong>: il codice è lì.</li>
+      </ol>
+      <!-- Animazione/slideshow: inserire qui le immagini dentro #username-help-media e togliere `hidden` -->
+      <div id="username-help-media" class="username-help-media" hidden></div>
+    </details>
+    <div class="feedback-actions">
+      <button id="username-help-close" class="primary" type="button">Ho capito</button>
+    </div>
+  </dialog>
   <dialog id="notifications-dialog" class="notifications-dialog" aria-labelledby="notifications-title">
     <div class="notifications-heading">
       <h2 id="notifications-title">Novità</h2>
