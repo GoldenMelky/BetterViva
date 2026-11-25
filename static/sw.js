@@ -7,7 +7,7 @@
 const CACHE = "betterviva-v10";
 const SHELL = [
   "/",
-  "/static/style.css", "/static/home.js", "/static/grades.js", "/static/absences.js", "/static/noticeboard.js", "/static/calendar.js", "/static/sheet.js", "/static/setup.js", "/static/settings.js", "/static/notifications.js", "/static/app.js", "/static/pwa.js",
+  "/static/style.css", "/static/home.js", "/static/grades.js", "/static/absences.js", "/static/noticeboard.js", "/static/notes.js", "/static/calendar.js", "/static/sheet.js", "/static/setup.js", "/static/settings.js", "/static/notifications.js", "/static/app.js", "/static/pwa.js",
   "/static/manifest.webmanifest",
   "/static/fonts/figtree-latin-400-normal.woff2",
   "/static/icons/icon-192.png", "/static/icons/icon-512.png", "/static/icons/icon-maskable-512.png", "/static/icons/apple-touch-icon.png",

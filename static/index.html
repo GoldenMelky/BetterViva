@@ -117,6 +117,7 @@
     <button id="menu-subjects" type="button">Materie</button>
     <button id="menu-absences" type="button">Assenze</button>
     <button id="menu-noticeboard" type="button">Bacheca</button>
+    <button id="menu-notes" type="button">Note</button>
     <button id="menu-settings" type="button">Impostazioni</button>
     <button id="menu-debug" type="button" hidden>Debug</button>
   </nav>
@@ -179,6 +180,10 @@
       <div id="noticeboard-body"></div>
     </section>
 
+    <section id="view-notes" hidden aria-label="Note">
+      <div id="notes-body"></div>
+    </section>
+
     <section id="view-absences" hidden aria-label="Assenze e giustificazioni">
       <div id="absences-body"></div>
     </section>
@@ -236,6 +241,7 @@
   <script src="/static/subjects.js"></script>
   <script src="/static/absences.js"></script>
   <script src="/static/noticeboard.js"></script>
+  <script src="/static/notes.js"></script>
   <script src="/static/setup.js"></script>
   <script src="/static/settings.js"></script>
   <script src="/static/notifications.js"></script>

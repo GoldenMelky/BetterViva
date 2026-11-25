@@ -100,10 +100,33 @@ const Notifications = (() => {
     });
   }
 
+  const NOTE_LABELS = {
+    NTTE: "Nuova annotazione del docente",
+    NTWN: "Nuovo richiamo",
+    NTCL: "Nuova nota disciplinare",
+    NTST: "Nuova sanzione disciplinare",
+  };
+
+  function noteSnapshot(data) {
+    return Object.keys(NOTE_LABELS).flatMap((code) => (
+      (Array.isArray(data?.[code]) ? data[code] : [])
+        .filter((item) => item && typeof item === "object" && item.evtId != null)
+        .map((item) => ({
+          id: `${code}:${item.evtId}`,
+          evtCode: code,
+          evtId: item.evtId,
+          date: text(item.evtDate),
+          author: text(item.authorName),
+          warningType: text(item.warningType),
+        }))
+    ));
+  }
+
   function snapshotFor(path, data) {
     if (path === "/api/events") return eventSnapshot(data);
     if (path === "/api/grades") return gradeSnapshot(data);
     if (path === "/api/noticeboard") return noticeSnapshot(data);
+    if (path === "/api/notes") return noteSnapshot(data);
     return null;
   }
 
@@ -235,6 +258,16 @@ const Notifications = (() => {
     });
   }
 
+  // Notifica solo le note nuove: aprire una nota ne cambia il testo ma non è una novità.
+  // Il contenuto non compare mai nella notifica, perché leggerlo lo segnerebbe come letto.
+  function diffNotes(previous, current) {
+    const known = new Set(previous.map((note) => note.id));
+    return current.filter((note) => !known.has(note.id)).map((note) => createItem("note",
+      NOTE_LABELS[note.evtCode],
+      [note.warningType, note.author && titleCase(note.author)].filter(Boolean).join(" · "),
+      { view: "notes", eventDate: note.date, evtCode: note.evtCode, evtId: note.evtId }));
+  }
+
   function updateBadge(state) {
     const button = $("notifications-button");
     const count = $("notifications-count");
@@ -248,7 +281,7 @@ const Notifications = (() => {
   }
 
   function groupLabel(type) {
-    return ({ event: "Agenda", grade: "Voti", notice: "Bacheca" })[type] || "Novità";
+    return ({ event: "Agenda", grade: "Voti", notice: "Bacheca", note: "Note" })[type] || "Novità";
   }
 
   function renderDialog(state, error = "") {
@@ -262,7 +295,7 @@ const Notifications = (() => {
     if (!state.items.length) {
       list.append(element("p", "notifications-empty", "Nessuna novità nell'ultima ora."));
     } else {
-      for (const type of ["event", "grade", "notice"]) {
+      for (const type of ["event", "grade", "notice", "note"]) {
         const items = state.items.filter((item) => item.type === type);
         if (!items.length) continue;
         const group = element("section", "notifications-group");
@@ -462,7 +495,7 @@ const Notifications = (() => {
       const lines = [
         `Account cache: ${scope.slice(0, 12)}`,
         `Notifiche: ${state.items.length} (non lette: ${state.items.filter((item) => !item.readAt).length})`,
-        ...["/api/events", "/api/grades", "/api/noticeboard"].map((path) => {
+        ...["/api/events", "/api/grades", "/api/noticeboard", "/api/notes"].map((path) => {
           const count = state.snapshots[path]?.length ?? "non inizializzato";
           return `${path}: ${count} elementi nello snapshot`;
         }),
@@ -507,7 +540,8 @@ const Notifications = (() => {
     if (previous) {
       const diff = detail.path === "/api/events" ? diffEvents(previous, next)
         : detail.path === "/api/grades" ? diffGrades(previous, next)
-          : diffNotices(previous, next);
+          : detail.path === "/api/notes" ? diffNotes(previous, next)
+            : diffNotices(previous, next);
       state.items.push(...diff);
     }
     state.snapshots[detail.path] = next;

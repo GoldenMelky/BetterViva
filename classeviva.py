@@ -225,14 +225,31 @@ class Utente:
         return json.loads(response.text)
 
     def note(self):
-        # Recupera le note 
-        # NTTE Annotazione del docente 
+        # Recupera le note, raggruppate per tipo:
+        # NTTE Annotazione del docente
         # NTCL Nota disciplinare
         # NTWN Richiamo
+        # NTST Sanzione disciplinare
+        # Il testo delle note non ancora lette è "...": va aperta con leggiNota().
         endpoint = apiUrl + f"/students/{self.login['studentId']}/notes/all/"
-        response = requests.get(endpoint, headers=self.headers)
+        response = requests.get(endpoint, headers=self.headers, timeout=15)
         response.raise_for_status()
         return json.loads(response.text)
+
+    def leggiNota(self, evtCode: str, evtId: int):
+        # Apre una nota: il docente vedrà che è stata letta. Restituisce il testo completo.
+        endpoint = apiUrl + (
+            f"/students/{self.login['studentId']}/notes/"
+            f"{quote(evtCode, safe='')}/read/{evtId}"
+        )
+        response = requests.post(
+            endpoint, data="", headers={
+                **self.headers,
+                "content-type": "application/x-www-form-urlencoded",
+            }, timeout=15,
+        )
+        response.raise_for_status()
+        return response.json()
 
     def periodi(self):
         # Recupera i periodi scolastici

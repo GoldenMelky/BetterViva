@@ -264,6 +264,7 @@ function sameJsonValue(left, right) {
 
 function cachePathsAffectedByMutation(path) {
   if (/^\/api\/noticeboard\/[^/]+\/\d+\/read$/.test(path)) return ["/api/noticeboard"];
+  if (/^\/api\/notes\/[A-Z]{4}\/\d+\/read$/.test(path)) return ["/api/notes"];
   if (/^\/api\/events\/[0-9a-f]{12}\/(?:done|kind)$/.test(path)) return ["/api/events"];
   if (/^\/api\/absences\/justifications(?:\/\d+)?$/.test(path)) {
     return ["/api/absences", "/api/absences/justifications"];
@@ -449,8 +450,8 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden) refreshCachedApiEndpoints();
 });
 
-const avatarViews = new Set(["home", "grades", "subjects", "absences", "noticeboard", "setup", "settings","debug"]);
-const menuViews = new Set(["home", "grades", "subjects", "absences", "noticeboard", "settings", "debug"]);
+const avatarViews = new Set(["home", "grades", "subjects", "absences", "noticeboard", "notes", "setup", "settings","debug"]);
+const menuViews = new Set(["home", "grades", "subjects", "absences", "noticeboard", "notes", "settings", "debug"]);
 
 function profileInitials(name) {
   const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
@@ -500,6 +501,7 @@ function show(view) {
   $("view-subjects").hidden = view !== "subjects";
   $("view-absences").hidden = view !== "absences";
   $("view-noticeboard").hidden = view !== "noticeboard";
+  $("view-notes").hidden = view !== "notes";
   $("view-debug").hidden = view !== "debug";
   $("avatar").hidden = !avatarViews.has(view);
   $("mode-toggle").hidden = view !== "home";
@@ -541,7 +543,7 @@ let appDataPrefetchStarted = false;
 function prefetchSecondaryData() {
   if (appDataPrefetchStarted || !cacheScope) return;
   appDataPrefetchStarted = true;
-  for (const path of ["/api/grades", "/api/noticeboard", "/api/absences", "/api/absences/justifications/config", "/api/absences/justifications"]) {
+  for (const path of ["/api/grades", "/api/noticeboard", "/api/notes", "/api/absences", "/api/absences/justifications/config", "/api/absences/justifications"]) {
     api(path).then(async (response) => {
       if (!response.ok) {
         const body = await response.json().catch(() => ({}));
@@ -645,6 +647,7 @@ function restoreView(view, state = null) {
   else if (view === "subjects") Subjects.open(state?.subjectId ?? null);
   else if (view === "absences") Absences.open();
   else if (view === "noticeboard") Noticeboard.open();
+  else if (view === "notes") Notes.open();
   else if (view === "settings") Settings.open(appBack);
   else if (view === "debug" && debugMode) {
     show("debug");
@@ -703,6 +706,15 @@ window.addEventListener("bv-notification-open", ({ detail }) => {
       }).catch((error) => {
         console.error("Impossibile aprire l’avviso dalla notifica.", error);
         $("status").textContent = "Impossibile aprire questo avviso.";
+      });
+  } else if (detail?.view === "notes") {
+    navigateTo("notes");
+    Notes.open().then(() => Notes.openEntryByIdentity(detail.evtCode, detail.evtId))
+      .then((opened) => {
+        if (!opened) $("status").textContent = "Questa nota non è più disponibile.";
+      }).catch((error) => {
+        console.error("Impossibile aprire la nota dalla notifica.", error);
+        $("status").textContent = "Impossibile aprire questa nota.";
       });
   }
 });
@@ -816,6 +828,10 @@ $("menu-absences").addEventListener("click", () => {
 $("menu-noticeboard").addEventListener("click", () => {
   navigateTo("noticeboard");
   Noticeboard.open();
+});
+$("menu-notes").addEventListener("click", () => {
+  navigateTo("notes");
+  Notes.open();
 });
 $("menu-settings").addEventListener("click", () => {
   navigateTo("settings");

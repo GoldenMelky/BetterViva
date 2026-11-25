@@ -464,6 +464,50 @@ def download_notice_attachment(evt_code: str, pub_id: str, attach_num: str, requ
         raise HTTPException(502, "Impossibile scaricare l'allegato. Riprova più tardi.")
 
 
+NOTE_CODES = ("NTTE", "NTCL", "NTWN", "NTST")
+
+
+@app.get("/api/notes")
+def get_notes(request: Request):
+    """Restituisce le note del registro, raggruppate per tipo.
+
+    Il testo delle note non ancora lette è "...": per vederlo va aperta la nota
+    con POST /api/notes/{codice}/{id}/read.
+    """
+    s = current_session(request)
+    try:
+        raw = s["user"].note()
+        if not isinstance(raw, dict):
+            raise TypeError("Le note non sono valide.")
+        notes = {}
+        for code in NOTE_CODES:
+            items = raw.get(code, [])
+            if not isinstance(items, list) or not all(isinstance(i, dict) for i in items):
+                raise TypeError("La lista delle note non è valida.")
+            notes[code] = items
+        return notes
+    except (requests.RequestException, KeyError, ValueError, TypeError):
+        log.exception("notes: errore nel recupero delle note")
+        raise HTTPException(502, "ClasseViva non ha restituito dati validi per le note.")
+
+
+@app.post("/api/notes/{evt_code}/{evt_id}/read")
+def read_note(evt_code: str, evt_id: str, request: Request):
+    """Apre una nota (il docente vedrà che è stata letta) e ne restituisce il testo."""
+    s = current_session(request)
+    if evt_code not in NOTE_CODES or not re.fullmatch(r"[0-9]{1,30}", evt_id):
+        raise HTTPException(422, "Identificativo della nota non valido.")
+    try:
+        result = s["user"].leggiNota(evt_code, int(evt_id))
+        event = result["event"]
+        if not isinstance(event, dict) or not isinstance(event.get("evtText"), str):
+            raise TypeError("La nota restituita non è valida.")
+        return {"event": event}
+    except (requests.RequestException, KeyError, ValueError, TypeError):
+        log.exception("notes: errore nella lettura di una nota")
+        raise HTTPException(502, "Impossibile aprire la nota. Riprova più tardi.")
+
+
 @app.get("/api/absences")
 def get_absences(
     request: Request,
