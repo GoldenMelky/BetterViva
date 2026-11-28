@@ -1,4 +1,5 @@
-- [ ] invito di scaricare l'app se si apre dal web
+- [ ] Ui tablet
+- [x] invito di scaricare l'app se si apre dal web
 - [ ] reset password
 - [ ] numero aula
 - [ ] color picker per le materie
@@ -17,7 +18,9 @@
 - [ ] fixare doppio scroll (es voti)
 - [ ] fixare scrolling orrizontale per switchare materie nei voti
 - [ ] fixare scroll dell'orario nella home
-- [ ] ui migliore per il calcolo del voto
+- [ ] mostrare media di pratico, scritto e orale separate oltre alla media totale
+- [ ] ui migliore per il calcolo del voto, con possibilità di selezionare i voti (orale, scritto, pratico o manualmente)
+- [ ] animazioni
 - [ ] guida dell'app quando ti iscrivi
 - [ ] aggiornamenti per nuove funzioni
 - [ ] togliere monte ore annuo, al posto mettere totale ore di assenza

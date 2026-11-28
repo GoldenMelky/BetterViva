@@ -537,6 +537,7 @@ function showHome(promptColors = false) {
   Home.load();
   prefetchSecondaryData();
   if (promptColors === true) Settings.promptColorSetup(() => showHome());
+  InstallPrompt.show();
 }
 
 let appDataPrefetchStarted = false;
@@ -628,6 +629,7 @@ function showLogin(message = "") {
   err.textContent = message;
   err.hidden = !message;
   replaceView("login");
+  InstallPrompt.show();
 }
 
 function appBack() {
@@ -853,6 +855,7 @@ if (!window.crypto?.subtle) {
 
 /* ---------- Avvio ---------- */
 (async function init() {
+  await InstallPrompt.init();
   if (!navigator.onLine) {
     syncFailed = true;
     renderSyncStatus();

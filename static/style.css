@@ -2023,3 +2023,51 @@ body.auth-flow > main {
 }
 .notes-card-preview.locked { font-style: italic; color: var(--muted); }
 .notes-warning { margin: 0 0 16px; color: var(--soft); line-height: 1.5; }
+
+/* ---------- Prompt installazione PWA ---------- */
+.install-prompt-backdrop {
+  position: fixed; inset: 0; z-index: 70; display: grid; place-items: center;
+  padding: 24px; background: rgba(0, 0, 0, .68);
+}
+.install-prompt {
+  width: min(100%, 400px); padding: 28px 24px 24px;
+  border: 1px solid var(--line); border-radius: 24px;
+  background: var(--card); box-shadow: 0 18px 60px rgba(0, 0, 0, .45);
+  text-align: center;
+}
+.install-prompt-icon {
+  display: grid; place-items: center; width: 56px; height: 56px;
+  margin: 0 auto 16px; border-radius: 50%;
+  background: color-mix(in srgb, var(--red) 18%, transparent);
+  color: var(--red);
+}
+.install-prompt-icon svg { width: 28px; height: 28px; }
+.install-prompt h2 {
+  margin: 0 0 8px; font-size: 1.4rem; font-weight: 600; text-align: center;
+}
+.install-prompt > p {
+  margin: 0; color: var(--soft); line-height: 1.45; text-align: center;
+  font-size: .92rem;
+}
+.install-prompt-error {
+  margin: 8px 0 0; color: var(--error); font-size: .82rem; text-align: center;
+}
+.install-prompt-actions {
+  display: flex; flex-direction: column; gap: 8px; margin-top: 24px;
+}
+.install-prompt-actions > button {
+  width: 100%; min-height: 44px; padding: 10px 16px;
+  border: 0; border-radius: 14px; color: var(--text); font: inherit; font-size: .95rem;
+  font-weight: 600; cursor: pointer;
+}
+.install-prompt-install {
+  background: var(--red); box-shadow: 0 4px 16px rgba(160, 29, 17, .35);
+}
+.install-prompt-later {
+  background: var(--line);
+}
+.install-prompt-never {
+  background: transparent; border: 1px solid var(--line);
+  color: var(--muted); font-size: .82rem; font-weight: 400;
+}
+.install-prompt-never:hover { color: var(--soft); }
