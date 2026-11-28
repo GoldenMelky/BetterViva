@@ -28,8 +28,9 @@
     - [ ] aprire la schermata partendo da oggi
     - [ ] linea verticale deve rispecchiare il colore della riga (tipo voto, compito ecc...) 
 - [ ] togliere bollino notifiche quando apri il menu
-- [ ] tasto indietro diventa tasto home quando sei alla root della pagina
+- [x] tasto indietro diventa tasto home quando sei alla root della pagina
 - [ ] tasto ricarica nella title bar
+- [ ] se impossibile connettersi al server, mostrare ora/data ultimo aggiornamento
 - [ ] nomi di default alle materie, revertibili (magari nel setup lascio un tasto tipo clicca per mettere i nomi predifiniti)
 - [x] opzione per essere ricontattato per un feedback
 - [ ] cliccando il nome della materia in qualsiasi sheet apre la schermata della materia corrispondente 

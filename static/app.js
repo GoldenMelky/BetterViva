@@ -672,6 +672,18 @@ function syncBackButton() {
   }
 }
 
+// Pulsante home/indietro "sciolto" (stesso markup di .view-back): lo usa la schermata dei voti, dove sta sulla riga delle tab
+function createViewBackButton(view) {
+  const button = $("view-back-template").content.querySelector(".view-back").cloneNode(true);
+  const sub = isSubScreen(view);
+  const label = sub ? "Indietro" : "Vai alla home";
+  button.dataset.mode = sub ? "back" : "home";
+  button.setAttribute("aria-label", label);
+  button.title = label;
+  button.addEventListener("click", viewBack);
+  return button;
+}
+
 function viewBack() {
   if (Sheet.close()) return;
   if (isSubScreen()) return history.back();   // il popstate chiude il dettaglio (Grades/Subjects.handleBack)

@@ -176,7 +176,7 @@ const Grades = (() => {
 
   function renderPeriodNav(showBack = false) {
     const nav = el("div", "grade-period-nav");
-    nav.append(renderTabs());
+    nav.append(renderTabs(), createViewBackButton("grades"));
     return nav;
   }
 
@@ -493,6 +493,8 @@ const Grades = (() => {
     return load();
   }
 
+  const isDetail = () => subjectId != null;
+
   function handleBack() {
     if (subjectId == null) return false;
     subjectId = null;
@@ -522,5 +524,5 @@ const Grades = (() => {
     }
   });
 
-  return { open, openGradeByIdentity, handleBack };
+  return { open, openGradeByIdentity, handleBack, isDetail };
 })();
