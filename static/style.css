@@ -823,7 +823,14 @@ button.primary { padding: 11px 22px; font: inherit; font-size: 1rem; color: var(
 .grade-ring.orange { --grade-color: #ff9d32; }
 .grade-ring.red { --grade-color: #ed4038; }
 .grade-ring.blue { --grade-color: #48a9ff; }
-.grade-subject-page { touch-action: pan-y; transition: transform 220ms ease-out; will-change: transform; }
+/* una pagina per materia, tutte già renderizzate: scroll-snap nativo come i pannelli dell'orario */
+.grade-subject-pager {
+  display: flex; align-items: flex-start; margin: 0 -22px;
+  overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory; scrollbar-width: none;
+}
+.grade-subject-pager::-webkit-scrollbar { display: none; }
+.grade-subject-page { flex: 0 0 100%; min-width: 0; padding: 0 22px; scroll-snap-align: start; scroll-snap-stop: always; }
 .grade-summary-text { min-width: 0; }
 .grade-summary-text h1 { margin: 0; font-size: 1.45rem; line-height: 1.15; text-align: left; overflow-wrap: anywhere; }
 .grade-summary-text p { margin: 7px 0 0; color: var(--soft); font-size: .8rem; }

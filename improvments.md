@@ -1,7 +1,7 @@
 # Improvements
 ## Bug fixes
 - [x] fixare doppio scroll (es voti)
-- [ ] fixare scrolling orrizontale per switchare materie nei voti
+- [x] fixare scrolling orrizontale per switchare materie nei voti
 - [ ] fixare scroll dell'orario nella home
 - [x] sistemare: quando una sheet si apre, la title bar va ad inizio pagina
 /*- [ ] fixare sezione filtri delle assenze: i box della data sono enormi*/

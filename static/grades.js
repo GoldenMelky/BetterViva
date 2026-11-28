@@ -51,7 +51,7 @@ const Grades = (() => {
       : periods().find((period) => period.periodPos === periodPos) || data?.overall;
   }
 
-  function centerPeriodTab(tabs) {
+  function centerPeriodTab(tabs, behavior = "instant") {
     const active = tabs.querySelector(".grade-period-tab.active");
     if (!active) return;
     const [before, after] = tabs.querySelectorAll(".grade-period-spacer");
@@ -62,7 +62,7 @@ const Grades = (() => {
     tabs.scrollTo({
       left: active.getBoundingClientRect().left - tabs.getBoundingClientRect().left + tabs.scrollLeft
         - (tabs.clientWidth - active.clientWidth) / 2,
-      behavior: "instant",
+      behavior,
     });
   }
 
@@ -329,12 +329,7 @@ const Grades = (() => {
     Sheet.open(...renderCalculator());
   }
 
-  function renderSubject(stats) {
-    const subject = (stats?.subjects || []).find((item) => item.subjectId === subjectId);
-    if (!subject) {
-      subjectId = null;
-      return renderOverview(stats);
-    }
+  function buildSubjectPage(subject) {
     const summary = el("section", "grade-summary grade-subject-summary");
     summary.append(renderRing(subject.average));
     const text = el("div", "grade-summary-text");
@@ -363,7 +358,24 @@ const Grades = (() => {
       list.append(row);
     }
     page.append(summary, list);
-    root().replaceChildren(renderPeriodNav(true), page);
+    return page;
+  }
+
+  // Tutte le materie sono già renderizzate una accanto all'altra in un contenitore con scroll-snap nativo
+  // (come i pannelli dell'orario): durante lo scorrimento si vede già la materia vicina, senza animazioni a fasi.
+  function renderSubject(stats) {
+    const subjects = stats?.subjects || [];
+    const index = subjects.findIndex((item) => item.subjectId === subjectId);
+    if (index < 0) {
+      subjectId = null;
+      return renderOverview(stats);
+    }
+    const pager = el("div", "grade-subject-pager");
+    for (const subject of subjects) pager.append(buildSubjectPage(subject));
+    root().replaceChildren(renderPeriodNav(true), pager);
+    const tabs = root().querySelector(".grade-period-tabs");
+    if (tabs) centerPeriodTab(tabs);
+    setupPager(pager, index);
   }
 
   function render() {
@@ -373,100 +385,64 @@ const Grades = (() => {
     renderOverview(stats);
   }
 
-  let touchStart = null;
-  let subjectTransitioning = false;
+  /* ---- scorrimento orizzontale tra le materie (scroll-snap nativo) ---- */
+  const currentPager = () => root().querySelector(".grade-subject-pager");
+  let pagerSettleTimer = 0;
 
-  function finishSubjectTransition(nextSubjectId, offset) {
-    subjectId = nextSubjectId;
-    render();
-    const incomingPage = root().querySelector(".grade-subject-page");
-    if (incomingPage) {
-      incomingPage.style.transition = "none";
-      incomingPage.style.transform = `translateX(${-offset}px)`;
-      incomingPage.getBoundingClientRect();
-      requestAnimationFrame(() => {
-        incomingPage.style.transition = "";
-        incomingPage.style.transform = "";
-      });
-    }
-    subjectTransitioning = false;
+  function pagerPosition(pager) {
+    return pager.clientWidth ? pager.scrollLeft / pager.clientWidth : 0;
   }
 
-  function navigateToSubject(nextSubjectId, offset = null) {
-    if (subjectTransitioning || nextSubjectId === subjectId) return;
-    const subjects = selectedStats()?.subjects || [];
-    const currentIndex = subjects.findIndex((subject) => subject.subjectId === subjectId);
-    const nextIndex = subjects.findIndex((subject) => subject.subjectId === nextSubjectId);
-    if (currentIndex < 0 || nextIndex < 0) return;
+  function fitPagerHeight(pager, position, settled) {
+    const pages = pager.children;
+    const low = Math.max(0, Math.min(pages.length - 1, Math.floor(position)));
+    const high = Math.max(0, Math.min(pages.length - 1, Math.ceil(position)));
+    const active = Math.max(0, Math.min(pages.length - 1, Math.round(position)));
+    pager.style.height = `${settled ? pages[active].offsetHeight : Math.max(pages[low].offsetHeight, pages[high].offsetHeight)}px`;
+  }
 
-    const page = root().querySelector(".grade-subject-page");
-    if (!page) {
+  function syncTabs(index) {
+    const subjects = selectedStats()?.subjects || [];
+    const tabs = root().querySelector(".grade-period-tabs");
+    if (!tabs || !subjects[index]) return;
+    tabs.querySelectorAll(".grade-period-tab").forEach((tab, tabIndex) => {
+      const active = tabIndex === index;
+      tab.classList.toggle("active", active);
+      tab.setAttribute("aria-pressed", String(active));
+    });
+    centerPeriodTab(tabs, "smooth");
+  }
+
+  function setupPager(pager, index) {
+    // lo spazio sotto la lista fa parte del contenitore: così lo swipe funziona su tutto il viewport
+    pager.style.minHeight = `${Math.max(0, window.innerHeight - (pager.getBoundingClientRect().top + window.scrollY) - 120)}px`;
+    fitPagerHeight(pager, index, true);
+    pager.scrollLeft = index * pager.clientWidth;
+    pager.addEventListener("scroll", () => {
+      const position = pagerPosition(pager);
+      const subjects = selectedStats()?.subjects || [];
+      const nearest = Math.max(0, Math.min(subjects.length - 1, Math.round(position)));
+      fitPagerHeight(pager, position, false);
+      if (subjects[nearest] && subjects[nearest].subjectId !== subjectId) {
+        subjectId = subjects[nearest].subjectId;
+        syncTabs(nearest);
+      }
+      clearTimeout(pagerSettleTimer);
+      pagerSettleTimer = setTimeout(() => fitPagerHeight(pager, pagerPosition(pager), true), 120);
+    }, { passive: true });
+  }
+
+  function navigateToSubject(nextSubjectId) {
+    const pager = currentPager();
+    const subjects = selectedStats()?.subjects || [];
+    const nextIndex = subjects.findIndex((subject) => subject.subjectId === nextSubjectId);
+    if (!pager || nextIndex < 0) {
       subjectId = nextSubjectId;
       render();
       return;
     }
-    const distance = offset ?? (nextIndex > currentIndex ? -1 : 1) * page.clientWidth;
-    subjectTransitioning = true;
-    page.style.transition = "transform 220ms ease-out";
-    page.style.transform = `translateX(${distance}px)`;
-
-    let completed = false;
-    let timeout;
-    const finish = (event) => {
-      if (completed || (event && (event.target !== page || event.propertyName !== "transform"))) return;
-      completed = true;
-      clearTimeout(timeout);
-      page.removeEventListener("transitionend", finish);
-      finishSubjectTransition(nextSubjectId, distance);
-    };
-    page.addEventListener("transitionend", finish);
-    timeout = setTimeout(finish, 260);
+    pager.scrollTo({ left: nextIndex * pager.clientWidth, behavior: "smooth" });
   }
-
-  root().addEventListener("touchstart", (event) => {
-    const page = event.target.closest(".grade-subject-page");
-    if (subjectId == null || subjectTransitioning || event.touches.length !== 1 || !page
-      || event.target.closest(".grade-calculator-open")) {
-      touchStart = null;
-      return;
-    }
-    touchStart = { x: event.touches[0].clientX, y: event.touches[0].clientY, page, axis: null };
-  }, { passive: true });
-  root().addEventListener("touchmove", (event) => {
-    if (!touchStart || event.touches.length !== 1 || subjectTransitioning) return;
-    const dx = event.touches[0].clientX - touchStart.x;
-    const dy = event.touches[0].clientY - touchStart.y;
-    if (touchStart.axis === null && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) {
-      touchStart.axis = Math.abs(dx) > Math.abs(dy) * 1.25 ? "horizontal" : "vertical";
-    }
-    if (touchStart.axis !== "horizontal") return;
-    event.preventDefault();
-    touchStart.page.style.transition = "none";
-    touchStart.page.style.transform = `translateX(${dx}px)`;
-  }, { passive: false });
-  function finishTouchNavigation(event, cancelled = false) {
-    if (!touchStart) return;
-    const gesture = touchStart;
-    touchStart = null;
-    if (gesture.axis !== "horizontal") return;
-    const dx = cancelled || !event.changedTouches?.length
-      ? 0
-      : event.changedTouches[0].clientX - gesture.x;
-    const subjects = selectedStats()?.subjects || [];
-    const currentIndex = subjects.findIndex((subject) => subject.subjectId === subjectId);
-    const nextIndex = currentIndex + (dx < 0 ? 1 : -1);
-    if (Math.abs(dx) >= 48 && nextIndex >= 0 && nextIndex < subjects.length) {
-      navigateToSubject(subjects[nextIndex].subjectId, dx < 0 ? -gesture.page.clientWidth : gesture.page.clientWidth);
-      return;
-    }
-    gesture.page.style.transition = "transform 180ms ease-out";
-    gesture.page.style.transform = "";
-    setTimeout(() => {
-      gesture.page.style.transition = "";
-    }, 200);
-  }
-  root().addEventListener("touchend", (event) => finishTouchNavigation(event), { passive: true });
-  root().addEventListener("touchcancel", (event) => finishTouchNavigation(event, true), { passive: true });
 
   async function load() {
     if (loadPromise) return loadPromise;
@@ -536,6 +512,14 @@ const Grades = (() => {
   window.addEventListener("resize", () => {
     const tabs = root().querySelector(".grade-period-tabs");
     if (tabs) requestAnimationFrame(() => centerPeriodTab(tabs));
+    const pager = currentPager();
+    if (pager) {
+      const index = (selectedStats()?.subjects || []).findIndex((subject) => subject.subjectId === subjectId);
+      if (index >= 0) {
+        fitPagerHeight(pager, index, true);
+        pager.scrollLeft = index * pager.clientWidth;
+      }
+    }
   });
 
   return { open, openGradeByIdentity, handleBack };
