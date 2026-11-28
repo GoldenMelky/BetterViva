@@ -4,7 +4,7 @@
    - showDay: i giorni del calendario, con la lista delle prove e "Non è una verifica?";
    - showEvent: un evento della home, per leggerlo per intero e segnarlo come prova (o toglierlo). */
 const Sheet = (() => {
-  let backdrop, sheet, body, hideTimer = null, historyEntry = false, closing = false;
+  let backdrop, sheet, body, hideTimer = null, historyEntry = false, closing = false, scrollY = 0;
 
   function build() {
     if (backdrop) return;
@@ -20,20 +20,59 @@ const Sheet = (() => {
     backdrop.addEventListener("click", (e) => { if (e.target === backdrop) close(); });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !backdrop.hidden) close(); });
 
-    // trascinando la maniglia verso il basso la scheda si chiude
-    let startY = null;
-    handle.addEventListener("pointerdown", (e) => { startY = e.clientY; handle.setPointerCapture(e.pointerId); sheet.style.transition = "none"; });
-    handle.addEventListener("pointermove", (e) => {
-      if (startY !== null) sheet.style.transform = `translateY(${Math.max(0, e.clientY - startY)}px)`;
-    });
-    const end = (e) => {
-      if (startY === null) return;
-      const dy = e.clientY - startY; startY = null;
+    // trascinando verso il basso la scheda si chiude: col tocco vale tutta la scheda (se il contenuto
+    // è già in cima), col mouse solo la maniglia, per non impedire di selezionare il testo
+    let startY = null, startX = 0, mode = "idle";     // idle | pending | drag | scroll
+    const begin = () => { sheet.style.transition = "none"; };
+    const finish = (dy) => {
       sheet.style.transition = ""; sheet.style.transform = "";
       if (dy > 80) close();
     };
-    handle.addEventListener("pointerup", end);
-    handle.addEventListener("pointercancel", end);
+    const scrolled = (el) => {      // c'è un contenuto già scrollato tra il bersaglio e la scheda?
+      for (; el && el !== sheet; el = el.parentElement) if (el.scrollTop > 0) return true;
+      return false;
+    };
+
+    sheet.addEventListener("touchstart", (e) => {
+      if (e.touches.length !== 1) { mode = "scroll"; return; }
+      startY = e.touches[0].clientY; startX = e.touches[0].clientX;
+      mode = scrolled(e.target) ? "scroll" : "pending";
+    }, { passive: true });
+    sheet.addEventListener("touchmove", (e) => {
+      if (mode === "idle" || mode === "scroll") return;
+      const t = e.touches[0], dy = t.clientY - startY, dx = t.clientX - startX;
+      if (mode === "pending") {
+        if (Math.abs(dy) < 4 && Math.abs(dx) < 4) return;
+        if (dy <= 0 || Math.abs(dx) > Math.abs(dy)) { mode = "scroll"; return; }
+        mode = "drag"; startY = t.clientY; begin();      // riparte da qui: niente scatto iniziale
+        return e.cancelable && e.preventDefault();
+      }
+      if (e.cancelable) e.preventDefault();
+      sheet.style.transform = `translateY(${Math.max(0, t.clientY - startY)}px)`;
+    }, { passive: false });
+    const touchEnd = (e) => {
+      const wasDrag = mode === "drag";
+      mode = "idle";
+      if (!wasDrag) return;
+      const t = e.changedTouches[0];
+      finish(t ? t.clientY - startY : 0);
+    };
+    sheet.addEventListener("touchend", touchEnd);
+    sheet.addEventListener("touchcancel", touchEnd);
+
+    handle.addEventListener("pointerdown", (e) => {
+      if (e.pointerType !== "mouse") return;
+      startY = e.clientY; mode = "mouse"; handle.setPointerCapture(e.pointerId); begin();
+    });
+    handle.addEventListener("pointermove", (e) => {
+      if (mode === "mouse") sheet.style.transform = `translateY(${Math.max(0, e.clientY - startY)}px)`;
+    });
+    const mouseEnd = (e) => {
+      if (mode !== "mouse") return;
+      mode = "idle"; finish(e.clientY - startY);
+    };
+    handle.addEventListener("pointerup", mouseEnd);
+    handle.addEventListener("pointercancel", mouseEnd);
   }
 
   function open(...nodes) {
@@ -46,7 +85,7 @@ const Sheet = (() => {
     }
     body.replaceChildren(...nodes);
     backdrop.hidden = false;
-    document.body.classList.add("sheet-open");
+    /*document.body.classList.add("sheet-open");*/
     requestAnimationFrame(() => { backdrop.classList.add("open"); sheet.focus({ preventScroll: true }); });
   }
 
@@ -64,7 +103,7 @@ const Sheet = (() => {
     historyEntry = false;
     closing = false;
     backdrop.classList.remove("open");
-    document.body.classList.remove("sheet-open");
+    /*document.body.classList.remove("sheet-open");*/
     hideTimer = setTimeout(() => { backdrop.hidden = true; }, 220);
     window.dispatchEvent(new Event("bv-sheet-close"));
     return true;

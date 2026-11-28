@@ -990,13 +990,13 @@ def send_feedback(body: FeedbackIn, request: Request):
     if not message:
         raise HTTPException(422, "Il feedback non può essere vuoto.")
 
-    current_session(request)
+    s = current_session(request)
     check_feedback_rate(client_ip(request))
 
     try:
         telegram_response = requests.post(
             f"https://api.telegram.org/bot{token}/sendMessage",
-            json={"chat_id": chat_id, "text": f"Nuovo feedback BetterViva:\n\n{message}"},
+            json={"chat_id": chat_id, "text": f"Nuovo feedback BetterViva:\n\n{message}\n\n{s['name']}"},
             timeout=10,
         )
         telegram_response.raise_for_status()

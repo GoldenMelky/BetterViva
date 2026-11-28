@@ -1,50 +1,25 @@
-- [ ] Ui tablet
-- [x] invito di scaricare l'app se si apre dal web
-- [ ] reset password
-- [ ] numero aula
-- [x] color picker per le materie
-- [ ] handle della sheet che comprende il titolo
-- [ ] slidare per passare da eventi a orario
-- [ ] togliere bollino notifiche quando apri il menu
-- [ ] tasto / slidare per togliere una notifica
-- [ ] migliorare menu utente
-- [ ] migliroare impostazioni
-- [ ] sistemare: quando una sheet si apre, la title bar va ad inizio pagina
-- [ ] sto cazzo di tasto indietro flottante
-- [ ] ui consistente per tutte le pagine
-- [ ] trasformarlo in react
-- [ ] feedback aptico
-- [ ] hamburger menù come l'avevo pensato
-- [ ] fixare doppio scroll (es voti)
+# Improvements
+## Bug fixes
+- [x] fixare doppio scroll (es voti)
 - [ ] fixare scrolling orrizontale per switchare materie nei voti
 - [ ] fixare scroll dell'orario nella home
+- [x] sistemare: quando una sheet si apre, la title bar va ad inizio pagina
+/*- [ ] fixare sezione filtri delle assenze: i box della data sono enormi*/
+- [ ] rimuovere cap nome materia
+- [ ] sto cazzo di tasto indietro flottante
+- [ ] rinominare libretto web in giustifiche
+- [ ] slidare per passare da eventi a orario
+- [x] menu ad hamburger deve nascondersi se mentre è aperto si clicca fuori
+
+## Migliorire
+- [ ] ui consistente per tutte le pagine
+- [ ] migliorare menu utente
+- [ ] migliroare impostazioni
+- [x] color picker per le materie
+- [x] handle della sheet che comprende il titolo
 - [ ] mostrare media di pratico, scritto e orale separate oltre alla media totale
 - [ ] ui migliore per il calcolo del voto, con possibilità di selezionare i voti (orale, scritto, pratico o manualmente)
-- [ ] animazioni
-- [ ] guida dell'app quando ti iscrivi
-- [ ] aggiornamenti per nuove funzioni
 - [ ] togliere monte ore annuo, al posto mettere totale ore di assenza
-- [ ] fixare sezione filtri delle assenze: i box della data sono enormi
-- [ ] tasto indietro diventa tasto home quando sei alla root della pagina
-- [ ] voti in ordine di ultimo voto
-- [ ] TEMI
-- [ ] quando apri una pagina, ricarica dal server 
-- [ ] IDEA: endpoint unico per ricavare tutto, utile per quando apri l'app
-- [ ] tasto ricarica nella title bar
-- [ ] avviso nella home quando hai da giustificare degli eventi
-- [ ] rinominare libretto web in giustifiche
-- [ ] unificare done compiti con classeviva
-- [ ] da qualche parte nell'orario, vedere le lezioni
-- [ ] accesso con spid / cie
-- [ ] badge
-- [ ] rimuovere cap nome materia
-- [ ] nomi di default alle materie, revertibili (magari nel setup lascio un tasto tipo clicca per mettere i nomi predifiniti)
-- [ ] ui del setup in tutta l'app
-- [ ] ban feedback, filtro profanità.
-- [ ] opzione per essere ricontattato per un feedback
-- [ ] menu ad hamburger deve nascondersi se mentre è aperto si clicca fuori
-- [ ] cliccando il nome della materia in qualsiasi sheet apre la schermata della materia corrispondente 
-- [ ] spinner al posto della scritta caricamento
 - [ ] migliorare ui materie
     - [ ] nomi docenti in normal caps (solo prima lettera maiuscola)
     - [ ] sfondo di una materia deve essere solido/più chiaro
@@ -52,6 +27,37 @@
     - [ ] data più evidente
     - [ ] aprire la schermata partendo da oggi
     - [ ] linea verticale deve rispecchiare il colore della riga (tipo voto, compito ecc...) 
+- [ ] togliere bollino notifiche quando apri il menu
+- [ ] tasto indietro diventa tasto home quando sei alla root della pagina
+- [ ] tasto ricarica nella title bar
+- [ ] nomi di default alle materie, revertibili (magari nel setup lascio un tasto tipo clicca per mettere i nomi predifiniti)
+- [x] opzione per essere ricontattato per un feedback
+- [ ] cliccando il nome della materia in qualsiasi sheet apre la schermata della materia corrispondente 
+- [ ] spinner al posto della scritta caricamento
+- [ ] tasto / slidare per togliere una notifica
+- [ ] hamburger menù come l'avevo pensato
+- [ ] voti in ordine di ultimo voto
+- [ ] quando apri una pagina, ricarica dal server 
+- [ ] unificare done compiti con classeviva
+- [ ] ban feedback, filtro profanità.
+
+## New features
+- [ ] Ui tablet
+- [x] invito di scaricare l'app se si apre dal web
+- [ ] reset password
+- [ ] numero aula
+- [ ] trasformarlo in react
+- [ ] feedback aptico
+- [ ] animazioni
+- [ ] guida dell'app quando ti iscrivi
+- [ ] aggiornamenti per nuove funzioni
+- [ ] TEMI
+- [ ] IDEA: endpoint unico per ricavare tutto, utile per quando apri l'app
+- [ ] avviso nella home quando hai da giustificare degli eventi
+- [ ] da qualche parte nell'orario, vedere le lezioni
+- [ ] accesso con spid / cie
+- [ ] badge
+- [ ] ui del setup in tutta l'app
 - [ ] analittica
     - utenti giornaleri
     - accessi in base l'ora

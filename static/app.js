@@ -809,10 +809,17 @@ $("feedback-form").addEventListener("submit", async (event) => {
     send.disabled = false;
   }
 });
-$("menu-button").addEventListener("click", () => {
+$("menu-button").addEventListener("click", (e) => {
   const menu = $("app-menu");
   menu.hidden = !menu.hidden;
   $("menu-button").setAttribute("aria-expanded", String(!menu.hidden));
+});
+document.addEventListener("click", (e) => {
+  const menu = $("app-menu");
+  if (!menu.hidden && !menu.contains(e.target) && !e.target.closest(".menu-button")) {
+    menu.hidden = true;
+    $("menu-button").setAttribute("aria-expanded", "false");
+  }
 });
 $("menu-home").addEventListener("click", () => showHome());
 $("menu-grades").addEventListener("click", () => {
