@@ -118,9 +118,8 @@ const Subjects = (() => {
   }
 
   function renderList() {
-    const heading = el("div", "subjects-page-heading");
-    heading.append(el("h1", "", "Materie"));
-    heading.append(el("p", "", "Le tue materie, con voti, compiti e lezioni."));
+    syncBackButton();
+    const heading = el("div", "page-heading");
     const search = document.createElement("input");
     search.className = "subjects-search";
     search.type = "search";
@@ -177,6 +176,7 @@ const Subjects = (() => {
       selectedId = null;
       return renderList();
     }
+    setViewTitle("subjects", subject.name || "Materia");
     const items = itemsFor(subject);
     const stats = gradeData?.overall?.subjects?.find((item) => sameId(item.subjectId, subject.id));
     const average = stats?.average == null ? "—" : Number(stats.average).toFixed(1);
@@ -198,7 +198,7 @@ const Subjects = (() => {
     averageCard.append(el("strong", "subject-summary-value", average));
     averageCard.append(el("span", "subject-summary-caption", `${stats?.gradeCount || 0} voti`));
     const nextCard = el("div", "subject-summary-card subject-next-card");
-    nextCard.append(el("span", "subject-summary-label", next ? "Prossimo appuntamento" : "Registro"));
+    nextCard.append(el("span", "subject-summary-label", next ? "Prossimo evento" : "Registro"));
     nextCard.append(el("strong", "subject-next-title", next?.title || "Nessuna scadenza"));
     nextCard.append(el("span", "subject-summary-caption", next ? dateLabel(next.date) : `${items.length} elementi`));
     summary.append(averageCard, nextCard);
@@ -281,6 +281,7 @@ const Subjects = (() => {
   function open(subjectId = null) {
     show("subjects");
     selectedId = subjectId;
+    syncBackButton();
     history.replaceState(
       subjectId == null ? { bvApp: true, view: "subjects" }
         : { bvApp: true, view: "subjects", subjectId },
@@ -290,6 +291,8 @@ const Subjects = (() => {
     root().replaceChildren();
     return load();
   }
+
+  const isDetail = () => selectedId != null;
 
   function handleBack() {
     if (selectedId == null) return false;
@@ -312,5 +315,5 @@ const Subjects = (() => {
     selectedId == null ? renderList() : renderDetail();
   });
 
-  return { open, handleBack };
+  return { open, handleBack, isDetail };
 })();

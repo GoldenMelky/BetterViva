@@ -6,8 +6,8 @@
 - [x] sistemare: quando una sheet si apre, la title bar va ad inizio pagina
 /*- [ ] fixare sezione filtri delle assenze: i box della data sono enormi*/
 - [x] rimuovere cap nome materia
-- [ ] sto cazzo di tasto indietro flottante
-- [ ] rinominare libretto web in giustifiche
+- [x] sto cazzo di tasto indietro flottante
+- [x] rinominare libretto web in giustifiche
 - [ ] slidare per passare da eventi a orario
 - [x] menu ad hamburger deve nascondersi se mentre è aperto si clicca fuori
 
@@ -23,7 +23,7 @@
 - [ ] migliorare ui materie
     - [ ] nomi docenti in normal caps (solo prima lettera maiuscola)
     - [ ] sfondo di una materia deve essere solido/più chiaro
-    - [ ] prossimo appuntamento diventa prossima verifica/interrogazione/compito
+    - [x] prossimo appuntamento diventa prossima verifica/interrogazione/compito
     - [ ] data più evidente
     - [ ] aprire la schermata partendo da oggi
     - [ ] linea verticale deve rispecchiare il colore della riga (tipo voto, compito ecc...) 

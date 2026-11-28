@@ -105,13 +105,9 @@ const Absences = (() => {
   let dataScope = null;
 
   function renderHeader() {
-    const header = el("header", "absence-heading");
-    header.append(el("h1", "", "Assenze"));
-    header.append(el("p", "", "Eventi, frequenza e giustificazioni"));
-    root().append(header);
     renderAnnualSummary();
     const tabs = el("div", "absence-tabs");
-    for (const [key, label] of [["events", "Eventi"], ["book", "Libretto web"]]) {
+    for (const [key, label] of [["events", "Eventi"], ["book", "Giustificazioni"]]) {
       const tab = button(label, `absence-tab${activeTab === key ? " active" : ""}`, () => {
         activeTab = key;
         render();
@@ -345,7 +341,7 @@ const Absences = (() => {
       )
     ));
     if (!items.length) {
-      root().append(el("p", "absence-empty", "Il libretto web non contiene giustificazioni."));
+      root().append(el("p", "absence-empty", "Non hai giustificazioni."));
     } else {
       for (const item of items) {
         const type = typeOf(item);

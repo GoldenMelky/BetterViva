@@ -508,12 +508,12 @@ function show(view) {
   $("feedback-button").hidden = !avatarViews.has(view);
   $("notifications-button").hidden = !avatarViews.has(view);
   $("menu-debug").hidden = !debugMode;
-  $("back-button").hidden = ["home","login","setup"].includes(view);
   $("menu-button").hidden = !menuViews.has(view);
   $("app-menu").hidden = true;
   $("menu-button").setAttribute("aria-expanded", "false");
   $("status").textContent = "";
   currentView = view;
+  syncBackButton();
   Notifications.refreshBadge();
   if (!appHistoryInitialized) {
     history.replaceState({ bvApp: true, view }, "");
@@ -630,6 +630,52 @@ function showLogin(message = "") {
   err.hidden = !message;
   replaceView("login");
   InstallPrompt.show();
+}
+
+// Viste con il pulsante home/indietro integrato (non home, accesso e setup)
+const backViews = ["subjects", "absences", "noticeboard", "notes", "settings", "debug"];
+
+// Sotto-schermata = dettaglio di una materia (voti, materie): lì il pulsante diventa "indietro"
+function isSubScreen(view = currentView) {
+  if (view === "grades") return Grades.isDetail();
+  if (view === "subjects") return Subjects.isDetail();
+  return false;
+}
+
+const VIEW_TITLES = Object.freeze({
+  subjects: "Materie",
+  absences: "Assenze",
+  noticeboard: "Bacheca",
+  notes: "Note",
+  settings: "Impostazioni",
+  debug: "Debug notifiche",
+});
+
+function setViewTitle(view, text) {
+  const bar = $(`view-${view}`)?.querySelector(".view-bar");
+  if (bar) bar.querySelector(".view-title").textContent = text;
+}
+
+function syncBackButton() {
+  const bar = $(`view-${currentView}`)?.querySelector(".view-bar");
+  if (!bar) return;
+  const button = bar.querySelector(".view-back");
+  const title = bar.querySelector(".view-title");
+  const sub = isSubScreen();
+  const label = sub ? "Indietro" : "Vai alla home";
+  button.dataset.mode = sub ? "back" : "home";
+  button.setAttribute("aria-label", label);
+  button.title = label;
+  // Imposta il titolo se non è già impostato da un sotto-scherm
+  if (!title.textContent && VIEW_TITLES[currentView]) {
+    title.textContent = VIEW_TITLES[currentView];
+  }
+}
+
+function viewBack() {
+  if (Sheet.close()) return;
+  if (isSubScreen()) return history.back();   // il popstate chiude il dettaglio (Grades/Subjects.handleBack)
+  showHome();
 }
 
 function appBack() {
@@ -772,7 +818,12 @@ $("password-toggle").addEventListener("click", (event) => {
 
 $("avatar").addEventListener("click", openProfile);
 
-$("back-button").addEventListener("click", appBack);
+for (const view of backViews) {
+  const bar = $("view-back-template").content.firstElementChild.cloneNode(true);
+  bar.querySelector(".view-back").addEventListener("click", viewBack);
+  $(`view-${view}`).prepend(bar);
+}
+syncBackButton();
 $("feedback-button").addEventListener("click", () => {
   $("feedback-dialog").showModal();
   $("feedback-message").focus();

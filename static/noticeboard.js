@@ -58,7 +58,6 @@ const Noticeboard = (() => {
   let data = null;
   let pendingData = null;
   let selected = null;
-  let searchOpen = false;
   let searchTerm = "";
   let loading = false;
   let loadingVisible = false;
@@ -114,48 +113,19 @@ const Noticeboard = (() => {
 
   function renderHeader() {
     const header = element("div", "noticeboard-heading");
-    header.append(element("h1", "", "Bacheca"));
-    const search = button("", "noticeboard-search", () => {
-      searchOpen = !searchOpen;
-      if (!searchOpen) searchTerm = "";
-      render();
-      if (searchOpen) $("noticeboard-search-input").focus();
-    }, searchOpen ? "Chiudi ricerca" : "Cerca");
-    const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    icon.setAttribute("viewBox", "0 0 24 24");
-    icon.setAttribute("fill", "none");
-    icon.setAttribute("stroke", "currentColor");
-    icon.setAttribute("stroke-width", "2.2");
-    icon.setAttribute("stroke-linecap", "round");
-    icon.setAttribute("aria-hidden", "true");
-    const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-    circle.setAttribute("cx", "10.8");
-    circle.setAttribute("cy", "10.8");
-    circle.setAttribute("r", "6.8");
-    const line = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    line.setAttribute("d", "m16 16 5 5");
-    icon.append(circle, line);
-    search.append(icon);
+    const search = element("input", "noticeboard-search-input");
+    search.id = "noticeboard-search-input";
+    search.type = "search";
+    search.placeholder = "Cerca nella bacheca";
+    search.setAttribute("aria-label", "Cerca avvisi e comunicazioni");
+    search.value = searchTerm;
+    search.addEventListener("input", () => {
+      searchTerm = search.value;
+      renderList();
+      search.setSelectionRange(searchTerm.length, searchTerm.length);
+    });
     header.append(search);
     root().append(header);
-  }
-
-  function renderSearch() {
-    if (!searchOpen) return;
-    const input = element("input", "noticeboard-search-input");
-    input.id = "noticeboard-search-input";
-    input.type = "search";
-    input.placeholder = "Cerca nella bacheca";
-    input.setAttribute("aria-label", "Cerca avvisi e comunicazioni");
-    input.value = searchTerm;
-    input.addEventListener("input", () => {
-      searchTerm = input.value;
-      renderList();
-      const replacement = $("noticeboard-search-input");
-      replacement?.focus();
-      replacement?.setSelectionRange(searchTerm.length, searchTerm.length);
-    });
-    root().append(input);
   }
 
   function renderList() {
@@ -374,7 +344,6 @@ const Noticeboard = (() => {
   function render() {
     root().replaceChildren();
     renderHeader();
-    renderSearch();
     if (loading && loadingVisible) {
       root().append(element("p", "noticeboard-loading", "Caricamento della bacheca…"));
     } else if (loadError) {
@@ -489,7 +458,6 @@ const Noticeboard = (() => {
   function open() {
     selected = null;
     searchTerm = "";
-    searchOpen = false;
     return load();
   }
 

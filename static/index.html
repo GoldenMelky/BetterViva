@@ -32,9 +32,6 @@
         <span id="notifications-count" class="notifications-count" hidden></span>
       </button>
       <button id="avatar" class="avatar" type="button" hidden aria-label="Apri il profilo" title="Apri il profilo"></button>
-      <button id="back-button" class="header-button" type="button" hidden aria-label="Indietro" title="Indietro">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
-      </button>
       <button id="menu-button" class="menu-button" type="button" aria-expanded="false" aria-controls="app-menu" aria-label="Apri menu">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
       </button>
@@ -55,7 +52,7 @@
     <form id="feedback-form">
       <h2 id="feedback-title">Invia un feedback</h2>
       <p class="feedback-hint">Il messaggio sarà inviato allo sviluppatore.</p>
-      <p class="feedback-hint-hint">Verrà includo il tuo nominativo.</p>
+      <p class="feedback-hint-hint">Verrà incluso il tuo nominativo.</p>
 
       <label for="feedback-message">Il tuo messaggio</label>
       <textarea id="feedback-message" name="message" rows="5" maxlength="2000" required></textarea>
@@ -97,6 +94,16 @@
     <div id="notifications-list" class="notifications-list"></div>
     <button id="notifications-clear" class="notifications-clear" type="button">Pulisci tutte le notifiche</button>
   </dialog>
+  <!-- Pulsante home/indietro: app.js ne clona uno all'inizio di ogni vista (tranne home, accesso e setup) -->
+  <template id="view-back-template">
+    <div class="view-bar">
+      <button class="view-back" type="button" data-mode="home" aria-label="Vai alla home" title="Vai alla home">
+        <svg class="icon-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10.5 9-7.5 9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>
+        <svg class="icon-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+      </button>
+      <span class="view-title" aria-live="polite"></span>
+    </div>
+  </template>
   <template id="profile-sheet-template">
     <div class="profile-heading">
       <span class="profile-initials" aria-hidden="true"></span>
@@ -179,7 +186,9 @@
     </section>
 
     <section id="view-noticeboard" hidden aria-label="Bacheca">
-      <div id="noticeboard-body"></div>
+      <div id="noticeboard-body">
+        <div class="page-heading"></div>
+      </div>
     </section>
 
     <section id="view-notes" hidden aria-label="Note">
@@ -191,7 +200,6 @@
     </section>
 
     <section id="view-debug" hidden aria-label="Debug">
-      <h1>Debug notifiche</h1>
       <p class="debug-hint">Aggiunge una notifica usando l’elemento più recente già disponibile per ciascun tipo. Le azioni e i dati restano locali.</p>
       <div class="debug-actions">
         <button id="debug-add-task" type="button">Notifica ultimo compito</button>

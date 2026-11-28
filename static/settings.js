@@ -34,7 +34,7 @@ const Settings = (() => {
       if (history.state?.bvApp && history.state.view === "setup") history.back();
       else open(onBack);
     };
-    const title = el("h1", null, "Impostazioni");
+    const title = el("p", "settings-title");
     let titleClicks = 0;
     title.addEventListener("click", () => {
       titleClicks++;

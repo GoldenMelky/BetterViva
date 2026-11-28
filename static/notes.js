@@ -120,8 +120,7 @@ const Notes = (() => {
       chips.append(chip);
     }
     root().querySelector(".notes-chips")?.remove();
-    const heading = root().querySelector(".noticeboard-heading");
-    heading.after(chips);
+    root().prepend(chips);
   }
 
   function renderList() {
@@ -223,7 +222,6 @@ const Notes = (() => {
 
   function render() {
     root().replaceChildren();
-    renderHeader();
     if (loading && loadingVisible) {
       root().append(element("p", "noticeboard-loading", "Caricamento delle note…"));
     } else if (loadError) {
