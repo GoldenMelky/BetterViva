@@ -26,7 +26,6 @@ HALF_LIFE_DAYS = 10.0   # peso delle osservazioni: dimezza ogni 10 giorni
 LOOKBACK_DAYS = 28      # quanto indietro andare a leggere le lezioni (basta 1 richiesta)
 MAX_HPOS = 12
 MIN_SLOTS = 6           # righe mostrate al minimo (se non ci sono dati)
-MAX_NAME = 40           # lunghezza massima di un nome materia scelto dall'utente
 SUBJECT_COLORS = ("red", "green", "blue", "yellow", "brown", "purple", "orange", "teal", "pink")
 LAB_TYPE = "Attività di laboratorio"
 COMPRESENCE = "LSC0"    # riga di compresenza: secondo docente nell'ora
@@ -53,10 +52,9 @@ def short_names() -> dict[str, str]:
 
 
 def default_name(description: str, names: dict[str, str]) -> str:
-    """Nome proposto per una materia: dal dizionario, altrimenti 'Materia lunga' ->
-    iniziale maiuscola, resto minuscolo, entro MAX_NAME caratteri."""
+    """Nome proposto per una materia: dal dizionario, altrimenti il nome originale in minuscolo con l'iniziale maiuscola."""
     name = names.get(description.strip().upper()) or description.strip().capitalize()
-    return name[:MAX_NAME].strip()
+    return name.strip()
 
 
 def school_year(d: date) -> str:
@@ -177,12 +175,11 @@ def detect(lessons: list[dict], subjects: list[dict], today: date,
 
 
 def _clean_name(name: str | None) -> str | None:
-    """Nome materia scelto dall'utente: niente caratteri di controllo, spazi
-    normalizzati, lunghezza limitata. Vuoto = usa il nome originale."""
+    """Nome materia scelto dall'utente: niente caratteri di controllo, spazi normalizzati. Vuoto = usa il nome originale."""
     if not name:
         return None
     name = "".join(ch if ch.isprintable() else " " for ch in name)
-    return " ".join(name.split())[:MAX_NAME] or None
+    return " ".join(name.split()) or None
 
 
 def _is_hex_color(value: str) -> bool:

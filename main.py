@@ -129,7 +129,7 @@ def note_login_result(ok: bool) -> None:
 
 
 class SubjectIn(BaseModel):
-    name: str | None = Field(default=None, max_length=timetable.MAX_NAME)  # None/"" = nome originale
+    name: str | None = Field(default=None)  # None/"" = nome originale
     lab: bool = False                       # la materia ha laboratorio
     color: str | None = None
 

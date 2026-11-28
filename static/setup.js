@@ -7,7 +7,6 @@
 const Setup = (() => {
   const DAYS = ["Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato", "Domenica"];
   const NONE = "";                       // valore di "Nessuna lezione"
-  const MAX_NAME = 40;
   const COLORS = [
     ["red", "Rosso", "#A8342B"], ["green", "Verde", "#399456"],
     ["blue", "Blu", "#3478B9"], ["yellow", "Giallo", "#B69A31"],
@@ -342,7 +341,7 @@ const Setup = (() => {
       const field = el("div", "subject-name-field");
       const name = el("input", "subject-name");
       name.type = "text";
-      name.maxLength = MAX_NAME;
+      name.maxLength = 1000;
       name.value = config[s.id].name;
       name.autocomplete = "off";
       name.spellcheck = false;

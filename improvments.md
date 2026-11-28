@@ -5,7 +5,7 @@
 - [ ] fixare scroll dell'orario nella home
 - [x] sistemare: quando una sheet si apre, la title bar va ad inizio pagina
 /*- [ ] fixare sezione filtri delle assenze: i box della data sono enormi*/
-- [ ] rimuovere cap nome materia
+- [x] rimuovere cap nome materia
 - [ ] sto cazzo di tasto indietro flottante
 - [ ] rinominare libretto web in giustifiche
 - [ ] slidare per passare da eventi a orario
