@@ -2,7 +2,7 @@
 - [x] invito di scaricare l'app se si apre dal web
 - [ ] reset password
 - [ ] numero aula
-- [ ] color picker per le materie
+- [x] color picker per le materie
 - [ ] handle della sheet che comprende il titolo
 - [ ] slidare per passare da eventi a orario
 - [ ] togliere bollino notifiche quando apri il menu

@@ -14,6 +14,8 @@ const Home = (() => {
   const MONTHS = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
   const KIND = { verifica: "Verifica", interrogazione: "Interrogazione" };
   const SUBJECT_COLORS = new Set(["red", "green", "blue", "yellow", "brown", "purple", "orange", "teal", "pink"]);
+  const HEX_COLOR_RE = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+  const CUSTOM_COLOR_KEY = "__custom__";
   const startDay = () => new Date().getHours() < 12 ? 0 : 1;
   const MODE_KEY = "bv_home_mode";
   const ICON_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>';
@@ -94,8 +96,19 @@ const Home = (() => {
       node.classList.add("no-subject-color");
       return;
     }
-    const configuredColor = subjectConfig?.[String(subjectId)]?.color;
-    node.dataset.color = SUBJECT_COLORS.has(configuredColor) ? configuredColor : "red";
+    let configuredColor = subjectConfig?.[String(subjectId)]?.color;
+    // Risolve il sentinel per i colori personalizzati
+    if (configuredColor === CUSTOM_COLOR_KEY) {
+      configuredColor = subjectConfig?._customColors?.[CUSTOM_COLOR_KEY];
+    }
+    if (HEX_COLOR_RE.test(configuredColor)) {
+      node.style.setProperty("--event-accent", configuredColor);
+      node.style.setProperty("--event-bg", configuredColor);
+      node.style.setProperty("--event-text", "#fff");
+      node.dataset.color = "";
+    } else {
+      node.dataset.color = SUBJECT_COLORS.has(configuredColor) ? configuredColor : "red";
+    }
   }
 
   /* ---- riga di un evento: testo (apre la scheda) + checkbox se è un compito ---- */

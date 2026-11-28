@@ -17,6 +17,7 @@ Come ragiona:
 from __future__ import annotations
 
 import json
+import re
 from collections import Counter, defaultdict
 from datetime import date, timedelta
 from pathlib import Path
@@ -184,6 +185,13 @@ def _clean_name(name: str | None) -> str | None:
     return " ".join(name.split())[:MAX_NAME] or None
 
 
+def _is_hex_color(value: str) -> bool:
+    """Verifica se una stringa è un colore hex RGB valido (#RGB o #RRGGBB)."""
+    if not isinstance(value, str):
+        return False
+    return bool(re.fullmatch(r"#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})", value))
+
+
 def validate_setup(config_in: dict[int, dict], cells: list[dict],
                    subjects: list[dict]) -> tuple[dict, list[dict]]:
     """Controlla e normalizza la configurazione inviata dal client.
@@ -203,7 +211,7 @@ def validate_setup(config_in: dict[int, dict], cells: list[dict],
             raise ValueError("Materia non valida per questo studente.")
         name, lab = _clean_name(c.get("name")), bool(c.get("lab"))
         color = c.get("color")
-        if color is not None and color not in SUBJECT_COLORS:
+        if color is not None and not _is_hex_color(color):
             raise ValueError("Colore materia non valido.")
         if name or lab or color:
             config[str(sid)] = {"name": name, "lab": lab, "color": color}

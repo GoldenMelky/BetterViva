@@ -15,6 +15,7 @@ const Setup = (() => {
     ["orange", "Arancione", "#C16C2C"], ["teal", "Turchese", "#2D898B"],
     ["pink", "Rosa", "#A44D70"],
   ];
+  const CUSTOM_COLOR_KEY = "__custom__";
   const SVG = "http://www.w3.org/2000/svg";
   const ICONS = {
     left: "M19 12H5M11 6l-6 6 6 6",
@@ -78,7 +79,12 @@ const Setup = (() => {
   const cellKey = (wd, h) => `${wd}-${h}`;
   const nameOf = (s) => (config[s.id].name || "").trim() || s.short || s.name;
   const labName = (s) => `Lab ${nameOf(s).toLowerCase()}`;
-  const subjectColor = (value) => COLORS.find(([key]) => key === value)?.[2] || "#6ea8ff";
+  const subjectColor = (value) => {
+    if (!value) return "#6ea8ff";
+    if (value === CUSTOM_COLOR_KEY) return config._customColors?.[CUSTOM_COLOR_KEY] || "#6ea8ff";
+    const found = COLORS.find(([key]) => key === value);
+    return found?.[2] || "#6ea8ff";
+  };
 
   /* ---------- Avvio ---------- */
   function start(_name, done) {
@@ -380,9 +386,199 @@ const Setup = (() => {
         swatch.style.setProperty("--swatch-color", sample);
         palette.append(swatch);
       });
+      // Bottone colore personalizzato: tondo, sfondo arcobaleno sfumato, icona goccia
+      const customBtn = button("subject-swatch subject-swatch-custom", "Scegli un colore personalizzato", () => {
+        openColorPicker(s.id, card, palette);
+      });
+      customBtn.setAttribute("role", "radio");
+      customBtn.setAttribute("aria-checked", String(config[s.id].color === CUSTOM_COLOR_KEY));
+      palette.append(customBtn);
       card.append(palette);
       root.append(card);
     });
+  }
+
+  /* ---------- Color picker custom ---------- */
+  let cpState = { active: false, subjectId: null, card: null, palette: null, px: 140, py: 70 };
+
+  function openColorPicker(subjectId, card, palette) {
+    if (cpState.active) closeColorPicker();
+    cpState = { active: true, subjectId, card, palette, px: 140, py: 70 };
+    const backdrop = document.createElement("div");
+    backdrop.className = "color-picker-backdrop";
+    backdrop.id = "color-picker-backdrop";
+    const container = document.createElement("div");
+    container.className = "color-picker-container";
+    const title = document.createElement("h2");
+    title.textContent = `Colore per ${nameOf(subjects.find((s) => s.id === subjectId))}`;
+    container.append(title);
+    const canvasWrap = document.createElement("div");
+    canvasWrap.className = "color-picker-canvas-wrap";
+    const canvas = document.createElement("canvas");
+    canvas.className = "color-picker-canvas";
+    canvas.width = 280;
+    canvas.height = 280;
+    canvasWrap.append(canvas);
+    container.append(canvasWrap);
+    const indicator = document.createElement("div");
+    indicator.className = "color-picker-indicator";
+    container.append(indicator);
+    const hexDisplay = document.createElement("div");
+    hexDisplay.className = "color-picker-hex";
+    container.append(hexDisplay);
+    const actions = document.createElement("div");
+    actions.className = "color-picker-actions";
+    const cancelBtn = document.createElement("button");
+    cancelBtn.type = "button";
+    cancelBtn.className = "color-picker-btn-cancel";
+    cancelBtn.textContent = "Annulla";
+    cancelBtn.addEventListener("click", () => closeColorPicker());
+    const applyBtn = document.createElement("button");
+    applyBtn.type = "button";
+    applyBtn.className = "color-picker-btn-apply";
+    applyBtn.textContent = "Applica";
+    applyBtn.disabled = true;
+    applyBtn.addEventListener("click", () => {
+      const color = cpState.currentHex;
+      if (!color) return;
+      if (!config._customColors) config._customColors = {};
+      config._customColors[CUSTOM_COLOR_KEY] = color;
+      config[subjectId].color = CUSTOM_COLOR_KEY;
+      card.style.setProperty("--subject-color", color);
+      const customSwatch = cpState.palette.querySelector(".subject-swatch-custom");
+      if (customSwatch) customSwatch.setAttribute("aria-checked", "true");
+      cpState.palette.querySelectorAll('[role="radio"]').forEach((opt) => {
+        if (opt !== customSwatch) opt.setAttribute("aria-checked", "false");
+      });
+      dirty = true;
+      closeColorPicker();
+    });
+    actions.append(cancelBtn, applyBtn);
+    container.append(actions);
+    backdrop.append(container);
+    document.body.append(backdrop);
+    let painting = false;
+    let rafPending = false;
+    drawGradient(canvas);
+    renderFrame();
+
+    function getCanvasColor(e) {
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
+      let clientX, clientY;
+      if (e.touches) { clientX = e.touches[0].clientX; clientY = e.touches[0].clientY; }
+      else { clientX = e.clientX; clientY = e.clientY; }
+      const x = Math.max(0, Math.min(canvas.width - 1, Math.round((clientX - rect.left) * scaleX)));
+      const y = Math.max(0, Math.min(canvas.height - 1, Math.round((clientY - rect.top) * scaleY)));
+      return { x, y };
+    }
+
+    function renderFrame() {
+      rafPending = false;
+      drawGradient(canvas);
+      const ctx = canvas.getContext("2d");
+      const px = Math.max(0, Math.min(canvas.width - 1, cpState.px));
+      const py = Math.max(0, Math.min(canvas.height - 1, cpState.py));
+      const pixel = ctx.getImageData(px, py, 1, 1).data;
+      const hex = rgbToHex(pixel[0], pixel[1], pixel[2]);
+      cpState.currentHex = hex;
+      indicator.style.backgroundColor = hex;
+      hexDisplay.textContent = hex.toUpperCase();
+      applyBtn.disabled = false;
+      drawDot(canvas, px, py);
+    }
+
+    function pick(e) {
+      e.preventDefault();
+      const { x, y } = getCanvasColor(e);
+      cpState.px = x;
+      cpState.py = y;
+      if (!rafPending) {
+        rafPending = true;
+        requestAnimationFrame(renderFrame);
+      }
+    }
+    // Listener click sul canvas
+    let usePointer = true;
+    function onPointerDown(e) {
+      e.preventDefault();
+      painting = true;
+      usePointer = e.pointerType !== 'touch';
+      pick(e);
+    }
+    function onTouchStart(e) {
+      painting = true;
+      usePointer = false;
+      pick(e);
+    }
+    canvas.addEventListener("pointerdown", onPointerDown);
+    canvas.addEventListener("touchstart", onTouchStart, { passive: false });
+    document.addEventListener("pointermove", (e) => { if (painting && usePointer) pick(e); });
+    document.addEventListener("pointerup", () => { painting = false; });
+    document.addEventListener("pointercancel", () => { painting = false; });
+    canvas.addEventListener("touchmove", (e) => { if (painting && !usePointer) pick(e); }, { passive: false });
+    canvas.addEventListener("touchend", () => { painting = false; });
+    requestAnimationFrame(() => canvas.focus({ preventScroll: true }));
+  }
+
+  function closeColorPicker() {
+    const backdrop = document.getElementById("color-picker-backdrop");
+    if (backdrop) backdrop.remove();
+    cpState = { active: false, subjectId: null, card: null, palette: null };
+  }
+
+  function drawDot(canvas, x, y) {
+    const ctx = canvas.getContext("2d");
+    ctx.save();
+    // cerchietto: alone bianco + bordo scuro interno
+    ctx.shadowColor = "rgba(0,0,0,.45)";
+    ctx.shadowBlur = 4;
+    ctx.beginPath();
+    ctx.arc(x, y, 10, 0, Math.PI * 2);
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.beginPath();
+    ctx.arc(x, y, 6, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(0,0,0,.55)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawGradient(canvas) {
+    const ctx = canvas.getContext("2d");
+    const w = canvas.width;
+    const h = canvas.height;
+    const gradient = ctx.createLinearGradient(0, 0, w, 0);
+    gradient.addColorStop(0.00, "#ff0000");
+    gradient.addColorStop(0.17, "#ff8800");
+    gradient.addColorStop(0.33, "#ffff00");
+    gradient.addColorStop(0.50, "#00ff00");
+    gradient.addColorStop(0.67, "#0088ff");
+    gradient.addColorStop(0.83, "#8800ff");
+    gradient.addColorStop(1.00, "#ff0000");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, w, h);
+    const whiteGrad = ctx.createLinearGradient(0, 0, 0, h * 0.5);
+    whiteGrad.addColorStop(0, "rgba(255,255,255,1)");
+    whiteGrad.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = whiteGrad;
+    ctx.fillRect(0, 0, w, h * 0.5);
+    const blackGrad = ctx.createLinearGradient(0, h * 0.5, 0, h);
+    blackGrad.addColorStop(0, "rgba(0,0,0,0)");
+    blackGrad.addColorStop(1, "rgba(0,0,0,1)");
+    ctx.fillStyle = blackGrad;
+    ctx.fillRect(0, h * 0.5, w, h * 0.5);
+  }
+
+  function rgbToHex(r, g, b) {
+    return "#" + [r, g, b].map((c) => {
+      const hex = Math.max(0, Math.min(255, Math.round(c))).toString(16);
+      return hex.length === 1 ? "0" + hex : hex;
+    }).join("");
   }
 
   function optionsFor(wd, h) {

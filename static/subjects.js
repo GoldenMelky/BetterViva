@@ -100,7 +100,11 @@ const Subjects = (() => {
         filter = "all";
         renderDetail();
       });
-      row.dataset.color = subject.color || "blue";
+      const color = subject.color || "blue";
+      row.dataset.color = color;
+      if (/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(color)) {
+        row.style.setProperty("--subject-accent", color);
+      }
       const icon = el("span", "subject-list-icon", shortName(subject.name));
       icon.setAttribute("aria-hidden", "true");
       const text = el("span", "subject-list-copy");
@@ -180,7 +184,11 @@ const Subjects = (() => {
       .sort((left, right) => String(left.date).localeCompare(String(right.date)))[0];
 
     const hero = el("section", "subject-detail-hero");
-    hero.dataset.color = subject.color || "blue";
+    const color = subject.color || "blue";
+    hero.dataset.color = color;
+    if (/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(color)) {
+      hero.style.setProperty("--subject-accent", color);
+    }
     const teacher = (subject.teachers || []).join(", ") || "Docente non indicato";
     hero.append(el("p", "subject-detail-teacher", teacher));
     hero.append(el("h1", "", subject.name || "Materia"));

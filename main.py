@@ -29,6 +29,8 @@ import db
 import grades
 import overrides
 import timetable
+
+CUSTOM_COLOR_KEY = "__custom__"
 from classeviva import ProfileSelectionError, Utente, WrongCredentialsError, login_only
 from events import build_events
 
@@ -334,8 +336,21 @@ def me(request: Request):
         state = load_me_state(student_id, year)
         options = state["options"]
         subject_config = options.get("subject_config", {})
+        def _is_known_color(value: str) -> bool:
+            return value in timetable.SUBJECT_COLORS or bool(
+                isinstance(value, str) and re.fullmatch(r"#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})", value)
+            )
+
+        def _resolve(value: str | None) -> str | None:
+            if not value:
+                return value
+            if value == CUSTOM_COLOR_KEY:
+                custom_colors = subject_config.get("_customColors", {})
+                return custom_colors.get(CUSTOM_COLOR_KEY)
+            return value
+
         has_subject_colors = any(
-            isinstance(subject, dict) and subject.get("color") in timetable.SUBJECT_COLORS
+            isinstance(subject, dict) and _is_known_color(_resolve(subject.get("color") or ""))
             for subject in subject_config.values()
         )
         return {
@@ -352,6 +367,16 @@ def me(request: Request):
             and not options.get("color_settings_configured")
             and not options.get("color_setup_dismissed"),
         }
+
+
+def _resolve_subject_color(color: str | None, config: dict) -> str | None:
+    """Risolve un colore materia: se è CUSTOM_COLOR_KEY, restituisce il valore esadecimale."""
+    if not color:
+        return color
+    if color == CUSTOM_COLOR_KEY:
+        custom_colors = config.get("_customColors", {})
+        return custom_colors.get(CUSTOM_COLOR_KEY)
+    return color
 
 
 def subject_names(s: dict) -> dict[int, str]:
@@ -775,7 +800,10 @@ def get_subjects(request: Request):
                         teacher["teacherName"] for teacher in subject.get("teachers", [])
                         if teacher.get("teacherName")
                     ],
-                    "color": (config.get(str(subject["id"])) or {}).get("color"),
+                    "color": _resolve_subject_color(
+                        (config.get(str(subject["id"])) or {}).get("color"),
+                        config,
+                    ),
                 }
                 for subject in subjects
             ]
