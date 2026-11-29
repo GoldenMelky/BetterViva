@@ -1,6 +1,24 @@
 {
   "items": [
     {
+      "id": "2026-11-29",
+      "type": "update",
+      "title": "BetterViva si è aggiornata!",
+      "subtitle": "Tocca per scoprire cosa c'è di nuovo",
+      "date": "2026-11-29",
+      "format": "markdown",
+      "content": [
+        "## Cosa c'è di nuovo?",
+        "",
+        "- **TEMI**: Finalmente potrai scegliere un colore per tutta l'app! Vai alle impostazioni per cambiare tema.",
+        "- Ora puoi aggiornare il registro cliccando sul titolo **\"BetterViva\"**",
+        "- Varie migliorie all'interfaccia: il **tasto indietro** ora non fluttua più.",
+        "- Ora puoi vedere la **media** dell'orale, scritto e pratico distintamente.",
+        "- [Tanto altro.](https://github.com/GoldenMelky/BetterViva/blob/main/improvments.md)",
+        "",
+        "",
+        "Hai un'idea o hai trovato un problema? Manda un **feedback**."
+      ]
     }
   ]
 }

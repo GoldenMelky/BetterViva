@@ -112,7 +112,6 @@ const News = (() => {
     const dialog = $("news-dialog");
     if (!item || !dialog) return;
     $("news-title").textContent = item.title;
-    $("news-subtitle").textContent = item.subtitle;
     const date = $("news-date");
     date.hidden = !item.date;
     date.textContent = item.date ? new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "long", year: "numeric" })

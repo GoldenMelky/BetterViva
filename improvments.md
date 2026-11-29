@@ -4,7 +4,7 @@
 - [x] fixare scrolling orrizontale per switchare materie nei voti
 - [ ] fixare scroll dell'orario nella home
 - [x] sistemare: quando una sheet si apre, la title bar va ad inizio pagina
-/*- [ ] fixare sezione filtri delle assenze: i box della data sono enormi*/
+- [ ] _fixare sezione filtri delle assenze: i box della data sono enormi_
 - [x] rimuovere cap nome materia
 - [x] sto cazzo di tasto indietro flottante
 - [x] rinominare libretto web in giustifiche
@@ -52,7 +52,7 @@
 - [ ] animazioni
 - [ ] guida dell'app quando ti iscrivi
 - [x] aggiornamenti per nuove funzioni
-- [ ] TEMI
+- [x] TEMI
 - [ ] IDEA: endpoint unico per ricavare tutto, utile per quando apri l'app
 - [ ] avviso nella home quando hai da giustificare degli eventi
 - [ ] da qualche parte nell'orario, vedere le lezioni
