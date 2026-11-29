@@ -114,12 +114,32 @@ const Settings = (() => {
         : error.message || "Impossibile caricare la preferenza della media.";
       averageMode.disabled = false;
     });
+    const themeSection = el("div", "settings-theme");
+    const themeHint = el("p", "settings-average-hint", "Aspetto e colore si applicano subito.");
+    themeHint.setAttribute("role", "status");
+    let themeSaves = 0;
+    themeSection.append(
+      el("p", "settings-average-label", "Tema"),
+      Theme.controls(async () => {
+        const saveId = ++themeSaves;
+        try {
+          await Theme.save();
+          if (saveId === themeSaves) themeHint.textContent = "Tema salvato.";
+        } catch (error) {
+          if (saveId !== themeSaves) return;
+          themeHint.textContent = error instanceof LoginRequired
+            ? "Sessione scaduta. Accedi di nuovo."
+            : "Tema applicato su questo dispositivo, ma non salvato sull’account. Riprova.";
+        }
+      }),
+      themeHint,
+    );
     const back = el("button", "secondary", "Torna alla home");
     back.type = "button";
     back.addEventListener("click", onBack);
     const footer = el("div", "settings-footer");
     footer.append(back);
-    root.replaceChildren(title, lead, subjects, timetable, averageLabel, averageMode, averageHint, footer);
+    root.replaceChildren(title, lead, subjects, timetable, themeSection, averageLabel, averageMode, averageHint, footer);
     replaceView("settings");
     if (latestProfile) applyProfile(latestProfile);
   }

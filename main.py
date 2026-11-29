@@ -162,6 +162,27 @@ class GradeAverageModeIn(BaseModel):
     mode: Literal["all_grades", "average_of_averages"] = grades.DEFAULT_AVERAGE_MODE
 
 
+THEME_MODES = ("dark", "light", "auto")
+THEME_ACCENTS = ("red", "orange", "pink", "purple", "blue", "green")
+
+
+class ThemeIn(BaseModel):
+    mode: Literal["dark", "light", "auto"]
+    accent: Literal["red", "orange", "pink", "purple", "blue", "green"]
+
+
+def stored_theme(options: dict) -> dict | None:
+    """Tema salvato dall'utente, oppure None se non è mai stato scelto (vale il predefinito del client)."""
+    theme = options.get("theme")
+    if (
+        isinstance(theme, dict)
+        and theme.get("mode") in THEME_MODES
+        and theme.get("accent") in THEME_ACCENTS
+    ):
+        return {"mode": theme["mode"], "accent": theme["accent"]}
+    return None
+
+
 class FeedbackIn(BaseModel):
     message: str = Field(min_length=1, max_length=2000)
 
@@ -373,6 +394,7 @@ def me(request: Request):
                 if options.get("grade_average_mode") in grades.AVERAGE_MODES
                 else grades.DEFAULT_AVERAGE_MODE
             ),
+            "theme": stored_theme(options),
             "setup_needed": not state["timetables"][year],
             "color_setup_pending": not has_subject_colors
             and not options.get("color_settings_configured")
@@ -987,6 +1009,17 @@ def set_grade_average_mode(body: GradeAverageModeIn, request: Request):
         options = db.update_options(s["studentId"], {"grade_average_mode": body.mode})
         update_me_state(s["studentId"], options=options)
     return {"grade_average_mode": body.mode}
+
+
+@app.put("/api/settings/theme")
+def set_theme(body: ThemeIn, request: Request):
+    """Memorizza il tema (aspetto chiaro/scuro/automatico e colore principale)."""
+    s = current_session(request)
+    theme = {"mode": body.mode, "accent": body.accent}
+    with me_state_lock:
+        options = db.update_options(s["studentId"], {"theme": theme})
+        update_me_state(s["studentId"], options=options)
+    return theme
 
 
 @app.post("/api/feedback")

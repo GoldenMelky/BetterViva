@@ -26,6 +26,7 @@ Webapp mobile-first (PWA) sopra le API **non documentate** di ClasseViva (Spaggi
 - `index.html` (tutte le viste come `<section id="view-xxx" hidden>`, dialog, template), `style.css` (un'unica pagina, tema scuro rosso, variabili in `:root`).
 - `app.js` — cuore: IndexedDB (`kv`), credenziali cifrate, `api()` con cache per account, rinnovo sessione, navigazione (`show`, `navigateTo`, `restoreView`, `popstate`), menu, login.
 - Viste: `home.js`, `calendar.js`, `grades.js`, `subjects.js`, `absences.js`, `noticeboard.js` (bacheca), `notes.js`, `settings.js`, `setup.js`.
+- `theme.js` — tema (aspetto scuro/chiaro/automatico + colore principale): caricato nell'`<head>` **prima** del CSS, imposta `data-theme`/`data-accent` su `<html>`; `Theme.controls()` è il selettore condiviso da setup e impostazioni. Il tema è in `options.theme` (`PUT /api/settings/theme`, letto da `/api/me`).
 - `sheet.js` (bottom sheet `Sheet`, `EventSheet`), `notifications.js` (campanella: confronto di snapshot), `banners.js` (banner temporanei: riepilogo registro e novità; ascolta `bv-notifications-added`), `news.js` (legge `SOURCES`, unisce per `id`, crea le notifiche di tipo `news`), `richtext.js` (Markdown/HTML → DOM sicuro, senza `innerHTML`), `pwa.js` (registra il service worker), `sw.js`, `manifest.webmanifest`.
 - **Ordine degli `<script>` in `index.html`:** sheet, calendar, home, grades, subjects, absences, noticeboard, notes, setup, settings, notifications, richtext, news, banners, **app**, pwa. Un modulo usato da `app.js` va caricato **prima** di `app.js`.
 
@@ -51,7 +52,7 @@ Webapp mobile-first (PWA) sopra le API **non documentate** di ClasseViva (Spaggi
 - Testo che arriva dal server o dall'utente: **sempre `textContent`**, mai `innerHTML`. Gli helper `el(tag, cls, text)` / `element(...)` esistono già nei moduli: riusali.
 - Mai loggare o salvare password, token o cookie. Mai mettere segreti nel frontend (`BV_TELEGRAM_*`, `BV_TESTPASS` restano nel `.env`).
 - Risposte di ClasseViva: formato non garantito. Valida con `isinstance`, non dare per scontate le chiavi, e traduci gli errori in `HTTPException` con messaggio italiano.
-- Tema: usa le variabili (`--bg --card --surface-2 --line --red --red-hi --muted --soft --text --error --success`), non colori hard-coded. Mobile-first; rispetta `env(safe-area-inset-*)`.
+- Tema: i colori dei temi sono nei blocchi `:root[data-theme]`/`[data-accent]` in fondo a `style.css`; usa le variabili (`--bg --card --surface-2 --line --red --red-hi --muted --soft --text --error --success`), non colori hard-coded. Mobile-first; rispetta `env(safe-area-inset-*)`.
 - Date: ISO `YYYY-MM-DD` nell'app, `YYYYMMDD` verso l'API ClasseViva. Python: type hints moderni (`X | None`), docstring in italiano.
 
 ## Checklist per tipo di modifica

@@ -1,7 +1,7 @@
 "use strict";
 
 /* Setup iniziale obbligatorio (utente senza orario salvato per l'anno in corso).
-   Passi: 1 materie -> 2 orario -> 3 tema (segnaposto).
+   Passi: 1 materie -> 2 orario -> 3 tema (Theme.controls, salvato alla fine).
    Tutto è precompilato con la proposta del backend (GET /api/setup/timetable);
    il server rivalida ogni cosa. Testi sempre con textContent, mai innerHTML. */
 const Setup = (() => {
@@ -751,30 +751,8 @@ const Setup = (() => {
     preview.append(lessonList);
     root.append(preview);
 
-    const appearance = el("div", "theme-section");
-    appearance.append(el("h2", null, "Aspetto"), el("span", null, "Scuro"));
-    root.append(appearance);
-    const modes = el("div", "theme-modes");
-    [["Scuro", "dark"], ["Chiaro", "light"], ["Automatico", "auto"]].forEach(([label, mode]) => {
-      const option = el("div", "theme-mode");
-      option.setAttribute("aria-label", `${label}, anteprima`);
-      option.append(el("span", `theme-mini ${mode}`), el("b", null, label));
-      if (mode === "dark") option.classList.add("is-selected");
-      modes.append(option);
-    });
-    root.append(modes);
-
-    const accent = el("div", "theme-section theme-accent-heading");
-    accent.append(el("h2", null, "Colore principale"), el("span", null, "Rosso"));
-    root.append(accent);
-    const colors = el("div", "theme-colors");
-    ["#e5382c", "#f0732a", "#e63e7d", "#8a5cf0", "#2f7bf0", "#1fa971"].forEach((color, index) => {
-      const swatch = el("span", "theme-color");
-      swatch.style.setProperty("--theme-color", color);
-      if (index === 0) swatch.append(icon("check"));
-      colors.append(swatch);
-    });
-    root.append(colors, el("p", "theme-placeholder", "Potrai cambiare tema in qualsiasi momento dal menu."));
+    // le scelte si applicano subito (quindi anche a questa schermata); vengono salvate con "Termina"
+    root.append(Theme.controls(), el("p", "theme-placeholder", "Potrai cambiare tema in qualsiasi momento dal menu."));
   }
 
   function navBar(onBack, label, onNext) {
@@ -791,6 +769,14 @@ const Setup = (() => {
     let err = $("setup-error");
     if (!err) { err = errorBox(); $("setup-body").querySelector(".ob-body").append(err); }
     btn.disabled = true; btn.firstChild.textContent = "Salvo…"; err.hidden = true;
+
+    if (mode === "initial") {
+      // il tema scelto al passo 3: se il salvataggio fallisce resta comunque quello locale
+      try { await Theme.save(); } catch (e) {
+        if (e instanceof LoginRequired) return showLogin(e.message);
+        console.error("Impossibile salvare il tema.", e);
+      }
+    }
 
     const body = { subjects: {}, cells: [] };
     subjects.forEach((s) => {
