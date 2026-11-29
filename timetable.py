@@ -207,8 +207,8 @@ def validate_setup(config_in: dict[int, dict], cells: list[dict],
         if sid not in known:
             raise ValueError("Materia non valida per questo studente.")
         name, lab = _clean_name(c.get("name")), bool(c.get("lab"))
-        color = c.get("color")
-        if color is not None and not _is_hex_color(color):
+        color = c.get("color") or None   # "" -> None
+        if color is not None and not (color in SUBJECT_COLORS or _is_hex_color(color)):
             raise ValueError("Colore materia non valido.")
         if name or lab or color:
             config[str(sid)] = {"name": name, "lab": lab, "color": color}

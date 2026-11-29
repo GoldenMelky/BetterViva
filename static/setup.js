@@ -14,7 +14,7 @@ const Setup = (() => {
     ["orange", "Arancione", "#C16C2C"], ["teal", "Turchese", "#2D898B"],
     ["pink", "Rosa", "#A44D70"],
   ];
-  const CUSTOM_COLOR_KEY = "__custom__";
+  const HEX_RE = /^#[0-9a-fA-F]{6}$/;   // colore personalizzato: salvato direttamente come hex
   const SVG = "http://www.w3.org/2000/svg";
   const ICONS = {
     left: "M19 12H5M11 6l-6 6 6 6",
@@ -80,7 +80,7 @@ const Setup = (() => {
   const labName = (s) => `Lab ${nameOf(s).toLowerCase()}`;
   const subjectColor = (value) => {
     if (!value) return "#6ea8ff";
-    if (value === CUSTOM_COLOR_KEY) return config._customColors?.[CUSTOM_COLOR_KEY] || "#6ea8ff";
+    if (HEX_RE.test(value)) return value;
     const found = COLORS.find(([key]) => key === value);
     return found?.[2] || "#6ea8ff";
   };
@@ -390,7 +390,9 @@ const Setup = (() => {
         openColorPicker(s.id, card, palette);
       });
       customBtn.setAttribute("role", "radio");
-      customBtn.setAttribute("aria-checked", String(config[s.id].color === CUSTOM_COLOR_KEY));
+      const hasCustom = HEX_RE.test(config[s.id].color || "");
+      customBtn.setAttribute("aria-checked", String(hasCustom));
+      if (hasCustom) customBtn.style.setProperty("--swatch-color", config[s.id].color);
       palette.append(customBtn);
       card.append(palette);
       root.append(card);
@@ -440,12 +442,13 @@ const Setup = (() => {
     applyBtn.addEventListener("click", () => {
       const color = cpState.currentHex;
       if (!color) return;
-      if (!config._customColors) config._customColors = {};
-      config._customColors[CUSTOM_COLOR_KEY] = color;
-      config[subjectId].color = CUSTOM_COLOR_KEY;
+      config[subjectId].color = color;   // hex diretto: il backend lo accetta come colore valido
       card.style.setProperty("--subject-color", color);
       const customSwatch = cpState.palette.querySelector(".subject-swatch-custom");
-      if (customSwatch) customSwatch.setAttribute("aria-checked", "true");
+      if (customSwatch) {
+        customSwatch.setAttribute("aria-checked", "true");
+        customSwatch.style.setProperty("--swatch-color", color);
+      }
       cpState.palette.querySelectorAll('[role="radio"]').forEach((opt) => {
         if (opt !== customSwatch) opt.setAttribute("aria-checked", "false");
       });

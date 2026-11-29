@@ -350,7 +350,9 @@ def me(request: Request):
             return value
 
         has_subject_colors = any(
-            isinstance(subject, dict) and _is_known_color(_resolve(subject.get("color") or ""))
+            isinstance(subject, dict)
+            and (subject.get("color") in timetable.SUBJECT_COLORS
+                or (isinstance(subject.get("color"), str) and timetable._is_hex_color(subject["color"])))
             for subject in subject_config.values()
         )
         return {
