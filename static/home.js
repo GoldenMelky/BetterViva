@@ -513,7 +513,7 @@ const Home = (() => {
     if (loadPromise) return loadPromise;
     loadPromise = (async () => {
     const status = document.getElementById("status");
-    if (!items.length) status.textContent = "Caricamento…";   // agli aggiornamenti successivi niente lampeggio
+    if (!items.length) status.replaceChildren(createSpinner("", "span"));   // agli aggiornamenti successivi niente lampeggio
     loading = true;
     pendingEvents = null; pendingTimetable = null; hasPendingTimetable = false;
     const selected = items.length ? dateAt(clamp(Math.round(sel.scrollLeft / SLOT))) : null;

@@ -17,27 +17,27 @@
 - [ ] migliroare impostazioni
 - [x] color picker per le materie
 - [x] handle della sheet che comprende il titolo
-- [ ] mostrare media di pratico, scritto e orale separate oltre alla media totale
-- [ ] ui migliore per il calcolo del voto, con possibilità di selezionare i voti (orale, scritto, pratico o manualmente)
-- [ ] togliere monte ore annuo, al posto mettere totale ore di assenza
+- [x] mostrare media di pratico, scritto e orale separate oltre alla media totale
+- [x] ui migliore per il calcolo del voto, con possibilità di selezionare i voti (orale, scritto, pratico o manualmente)
+- [x] togliere monte ore annuo, al posto mettere totale ore di assenza
 - [ ] migliorare ui materie
-    - [ ] nomi docenti in normal caps (solo prima lettera maiuscola)
-    - [ ] sfondo di una materia deve essere solido/più chiaro
+    - [x] nomi docenti in normal caps (solo prima lettera maiuscola)
+    - [x] sfondo di una materia deve essere solido/più chiaro
     - [x] prossimo appuntamento diventa prossima verifica/interrogazione/compito
-    - [ ] data più evidente
+    - [x] data più evidente
     - [ ] aprire la schermata partendo da oggi
-    - [ ] linea verticale deve rispecchiare il colore della riga (tipo voto, compito ecc...) 
-- [ ] togliere bollino notifiche quando apri il menu
+    - [x] linea verticale deve rispecchiare il colore della riga (tipo voto, compito ecc...)
+- [x] togliere bollino notifiche quando apri il menu
 - [x] tasto indietro diventa tasto home quando sei alla root della pagina
 - [ ] tasto ricarica nella title bar
-- [ ] se impossibile connettersi al server, mostrare ora/data ultimo aggiornamento
+- [x] se impossibile connettersi al server, mostrare ora/data ultimo aggiornamento
 - [ ] nomi di default alle materie, revertibili (magari nel setup lascio un tasto tipo clicca per mettere i nomi predifiniti)
 - [x] opzione per essere ricontattato per un feedback
-- [ ] cliccando il nome della materia in qualsiasi sheet apre la schermata della materia corrispondente 
-- [ ] spinner al posto della scritta caricamento
-- [ ] tasto / slidare per togliere una notifica
+- [x] cliccando il nome della materia in qualsiasi sheet apre la schermata della materia corrispondente
+- [x] spinner al posto della scritta caricamento
+- [x] tasto / slidare per togliere una notifica
 - [ ] hamburger menù come l'avevo pensato
-- [ ] voti in ordine di ultimo voto
+- [x] materie voti in ordine di ultimo voto
 - [ ] quando apri una pagina, ricarica dal server 
 - [ ] unificare done compiti con classeviva
 - [ ] ban feedback, filtro profanità.

@@ -172,7 +172,10 @@ const EventSheet = (() => {
       const trash = h("button", "icon-btn"); trash.type = "button"; trash.innerHTML = ICON_TRASH;
       trash.setAttribute("aria-label", `Rimuovi: ${NAME[e.kind] || e.kind} di ${e.subject}`);
       trash.addEventListener("click", () => { confirming = e.id; error = ""; draw(); });
-      top.append(h("span", "t-title", e.subject || "Evento"), badge(e.kind), trash);
+      const subjectName = h("span", "t-title");
+      subjectName.append(e.subject_id != null && e.subject
+        ? createSubjectLink(e.subject, e.subject_id) : (e.subject || "Evento"));
+      top.append(subjectName, badge(e.kind), trash);
       item.append(top);
       if (e.teacher) item.append(h("p", "sheet-meta", e.teacher));
       if (e.text) item.append(h("p", "t-text", e.text));
@@ -196,7 +199,9 @@ const EventSheet = (() => {
     let marking = false, kind = "verifica", error = "", busy = false;
 
     function view() {
-      const title = h("h2", "sheet-title"); title.append(h("span", "", e.subject || "Evento"));
+      const title = h("h2", "sheet-title");
+      title.append(e.subject_id != null && e.subject
+        ? createSubjectLink(e.subject, e.subject_id) : h("span", "", e.subject || "Evento"));
       if (e.kind) title.append(badge(e.kind));
       const nodes = [title];
       if (e.teacher) nodes.push(h("p", "sheet-meta", e.teacher));

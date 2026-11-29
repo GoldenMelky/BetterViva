@@ -92,7 +92,69 @@ class LoginRequired extends Error {}
 let syncRequests = 0;
 let syncFailed = false;
 let lastSyncAt = null;
+let lastSyncSavedAt = 0;
 let connectionToastTimer = null;
+
+// L'ultimo aggiornamento riuscito resta salvato: serve a mostrarlo anche se all'avvio il server non risponde
+dbGet("last-sync").then((value) => {
+  if (Number.isFinite(value) && !lastSyncAt) {
+    lastSyncAt = new Date(value);
+    renderSyncStatus();
+  }
+}).catch(() => {});
+
+function markSynced() {
+  lastSyncAt = new Date();
+  if (lastSyncAt.getTime() - lastSyncSavedAt > 15000) {
+    lastSyncSavedAt = lastSyncAt.getTime();
+    dbSet("last-sync", lastSyncSavedAt).catch(() => {});
+  }
+}
+
+// "alle 14:32" se è di oggi, "ieri alle 14:32", altrimenti "il 12/11 alle 14:32"
+function lastSyncLabel(date) {
+  const time = new Intl.DateTimeFormat("it-IT", { hour: "2-digit", minute: "2-digit" }).format(date);
+  const dayStart = (value) => new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
+  const days = Math.round((dayStart(new Date()) - dayStart(date)) / 86400000);
+  if (days <= 0) return `alle ${time}`;
+  if (days === 1) return `ieri alle ${time}`;
+  const day = new Intl.DateTimeFormat("it-IT", { day: "2-digit", month: "2-digit" }).format(date);
+  return `il ${day} alle ${time}`;
+}
+
+// Spinner di caricamento (al posto delle scritte "Caricamento…"); `cls` è la classe del contenitore
+function createSpinner(cls = "", tag = "p") {
+  const wrapper = document.createElement(tag);
+  if (cls) wrapper.className = cls;
+  const spinner = document.createElement("span");
+  spinner.className = "spinner";
+  spinner.setAttribute("role", "status");
+  spinner.setAttribute("aria-label", "Caricamento");
+  wrapper.append(spinner);
+  return wrapper;
+}
+
+// Nome di una materia cliccabile (nelle sheet): apre la schermata della materia
+function createSubjectLink(name, subjectId) {
+  const link = document.createElement("button");
+  link.type = "button";
+  link.className = "subject-link";
+  link.textContent = name;
+  link.setAttribute("aria-label", `Apri la materia ${name}`);
+  link.addEventListener("click", () => openSubject(subjectId));
+  return link;
+}
+
+function openSubject(subjectId) {
+  if (subjectId == null) return;
+  const go = () => {
+    navigateTo("subjects");
+    Subjects.open(subjectId);
+  };
+  // se c'è una sheet aperta la si chiude prima (passa dalla history), poi si cambia schermata
+  if (Sheet.close()) window.addEventListener("bv-sheet-close", go, { once: true });
+  else go();
+}
 
 function showConnectionToast(message) {
   const toast = $("connection-toast");
@@ -105,17 +167,18 @@ function showConnectionToast(message) {
 }
 
 function renderSyncStatus() {
-  const status = $("sync-status");
-  if (!navigator.onLine || syncFailed) {
-    status.textContent = "Impossibile connettersi al server.";
-  } else if (syncRequests) {
-    status.textContent = "Aggiornamento…";
-  } else if (lastSyncAt) {
-    status.textContent = `Aggiornato alle ${new Intl.DateTimeFormat("it-IT", {
-      hour: "2-digit", minute: "2-digit",
-    }).format(lastSyncAt)}`;
+  const text = $("sync-text");
+  const offline = !navigator.onLine || syncFailed;
+  const updating = !offline && (syncRequests > 0 || !lastSyncAt);
+  $("sync-spinner").classList.toggle("spinning", updating);
+  if (offline) {
+    text.textContent = lastSyncAt
+      ? `Impossibile connettersi al server. Ultimo aggiornamento ${lastSyncLabel(lastSyncAt)}`
+      : "Impossibile connettersi al server.";
+  } else if (updating) {
+    text.textContent = "Aggiornamento…";
   } else {
-    status.textContent = "Aggiornamento…";
+    text.textContent = `Aggiornato ${lastSyncLabel(lastSyncAt)}`;
   }
 }
 
@@ -125,7 +188,7 @@ async function requestWithStatus(request) {
   renderSyncStatus();
   try {
     const response = await request();
-    if (response.ok || response.status < 500) lastSyncAt = new Date();
+    if (response.ok || response.status < 500) markSynced();
     else {
       syncFailed = true;
       showConnectionToast(navigator.onLine
@@ -450,6 +513,10 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden) refreshCachedApiEndpoints();
 });
 
+$("logo-button").addEventListener("click", () => {
+  if (cacheScope) refreshCachedApiEndpoints();
+});
+
 const avatarViews = new Set(["home", "grades", "subjects", "absences", "noticeboard", "notes", "setup", "settings","debug"]);
 const menuViews = new Set(["home", "grades", "subjects", "absences", "noticeboard", "notes", "settings", "debug"]);
 
@@ -724,7 +791,9 @@ window.addEventListener("popstate", (event) => {
     return;
   }
   if (currentView === "grades" && Grades.handleBack()) return;
-  if (currentView === "subjects" && Subjects.handleBack()) return;
+  // il dettaglio materia torna all'elenco solo se la voce precedente è l'elenco stesso
+  // (aperta da una sheet, la materia ha come precedente un'altra schermata)
+  if (currentView === "subjects" && event.state?.view === "subjects" && Subjects.handleBack()) return;
   const view = event.state?.bvApp ? event.state.view : null;
   if (currentView === "settings" && view === "grades") return showHome();
   if (view) return restoreView(view, event.state);

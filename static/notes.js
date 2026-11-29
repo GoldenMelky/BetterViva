@@ -223,7 +223,7 @@ const Notes = (() => {
   function render() {
     root().replaceChildren();
     if (loading && loadingVisible) {
-      root().append(element("p", "noticeboard-loading", "Caricamento delle note…"));
+      root().append(createSpinner("noticeboard-loading"));
     } else if (loadError) {
       root().append(element("p", "noticeboard-error", loadError));
       root().append(button("Riprova", "noticeboard-retry", load));

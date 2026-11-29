@@ -37,6 +37,10 @@ const Subjects = (() => {
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   };
+  // Nomi dei docenti in "normal caps" (MARIO DE LUCA -> Mario De Luca)
+  const properName = (value) => String(value || "").toLocaleLowerCase("it-IT")
+    .replace(/(^|[\s'’-])(\p{L})/gu, (_, separator, letter) => separator + letter.toLocaleUpperCase("it-IT"));
+  const teachersLabel = (names) => (names || []).map(properName).join(", ") || "Docente non indicato";
   const shortName = (name) => String(name || "Materia").trim().split(/\s+/).slice(0, 2)
     .map((part) => part[0] || "").join("").toLocaleUpperCase("it-IT");
 
@@ -49,7 +53,7 @@ const Subjects = (() => {
         filter: "verification",
         date: grade.evtDate,
         title: grade.notesForFamily || grade.componentDesc || "Valutazione",
-        description: [grade.componentDesc, grade.teacherName].filter(Boolean).join(" · "),
+        description: [grade.componentDesc, properName(grade.teacherName)].filter(Boolean).join(" · "),
         value: grade.displayValue || "—",
         order: Number(grade.displaPos || 0),
       });
@@ -109,7 +113,7 @@ const Subjects = (() => {
       icon.setAttribute("aria-hidden", "true");
       const text = el("span", "subject-list-copy");
       text.append(el("strong", "subject-list-name", subject.name || "Materia"));
-      text.append(el("span", "subject-list-teacher", (subject.teachers || []).join(", ") || "Docente non indicato"));
+      text.append(el("span", "subject-list-teacher", teachersLabel(subject.teachers)));
       const arrow = el("span", "subject-list-arrow", "›");
       arrow.setAttribute("aria-hidden", "true");
       row.append(icon, text, arrow);
@@ -118,6 +122,7 @@ const Subjects = (() => {
   }
 
   function renderList() {
+    setViewTitle("subjects", VIEW_TITLES.subjects);
     syncBackButton();
     const heading = el("div", "page-heading");
     const search = document.createElement("input");
@@ -152,7 +157,9 @@ const Subjects = (() => {
       marker.setAttribute("aria-hidden", "true");
       const card = el("div", "subject-timeline-card");
       const meta = el("div", "subject-timeline-meta");
-      meta.append(el("span", "subject-timeline-date", dateLabel(item.date)));
+      meta.append(el("span", "subject-timeline-date", dateLabel(item.date, {
+        weekday: "short", day: "numeric", month: "short", year: "numeric",
+      })));
       meta.append(el("span", "subject-timeline-type",
         item.type === "grade" ? "Voto"
           : item.type === "verification" ? item.description
@@ -189,14 +196,20 @@ const Subjects = (() => {
     if (/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(color)) {
       hero.style.setProperty("--subject-accent", color);
     }
-    const teacher = (subject.teachers || []).join(", ") || "Docente non indicato";
-    hero.append(el("p", "subject-detail-teacher", teacher));
+    hero.append(el("p", "subject-detail-teacher", teachersLabel(subject.teachers)));
     hero.append(el("h1", "", subject.name || "Materia"));
     const summary = el("div", "subject-detail-summary");
-    const averageCard = el("div", "subject-summary-card");
+    // la media apre la schermata dei voti di questa materia
+    const averageCard = stats
+      ? button("", "subject-summary-card subject-average-card", () => {
+        navigateTo("grades");
+        history.pushState({ ...(history.state || {}), betterviva: true, view: "grades", gradeSubject: true }, "");
+        Grades.openSubject(subject.id);
+      })
+      : el("div", "subject-summary-card");
     averageCard.append(el("span", "subject-summary-label", "Media attuale"));
     averageCard.append(el("strong", "subject-summary-value", average));
-    averageCard.append(el("span", "subject-summary-caption", `${stats?.gradeCount || 0} voti`));
+    averageCard.append(el("span", "subject-summary-caption", stats ? `${stats.gradeCount || 0} voti · vedi tutti ›` : "0 voti"));
     const nextCard = el("div", "subject-summary-card subject-next-card");
     nextCard.append(el("span", "subject-summary-label", next ? "Prossimo evento" : "Registro"));
     nextCard.append(el("strong", "subject-next-title", next?.title || "Nessuna scadenza"));
@@ -239,7 +252,7 @@ const Subjects = (() => {
     loadPromise = (async () => {
       loading = true;
       const timer = setTimeout(() => {
-        if (loading) root().replaceChildren(el("p", "subject-loading", "Caricamento materie…"));
+        if (loading) root().replaceChildren(createSpinner("subject-loading"));
       }, 250);
       try {
         const responses = await Promise.all(paths.map((path) => api(path)));
@@ -281,6 +294,7 @@ const Subjects = (() => {
   function open(subjectId = null) {
     show("subjects");
     selectedId = subjectId;
+    if (subjectId != null) filter = "all";
     syncBackButton();
     history.replaceState(
       subjectId == null ? { bvApp: true, view: "subjects" }

@@ -301,6 +301,7 @@ const Notifications = (() => {
         const group = element("section", "notifications-group");
         group.append(element("h3", "", groupLabel(type)));
         for (const item of items) {
+          const row = element("div", "notification-row");
           const button = element("button", `notification-item${item.readAt ? "" : " unread"}`);
           button.type = "button";
           const heading = element("span", "notification-heading");
@@ -317,10 +318,90 @@ const Notifications = (() => {
             $("notifications-dialog").close();
             window.dispatchEvent(new CustomEvent("bv-notification-open", { detail: item.target }));
           });
-          group.append(button);
+          const dismiss = element("button", "notification-dismiss", "×");
+          dismiss.type = "button";
+          dismiss.setAttribute("aria-label", "Rimuovi questa notifica");
+          dismiss.addEventListener("click", () => dismissItem(item.id));
+          row.append(button, dismiss);
+          enableSwipeDismiss(row, item.id);
+          group.append(row);
         }
         list.append(group);
       }
+    }
+  }
+
+  // Trascinando una notifica di lato (touch/penna) la si rimuove; col mouse c'è il tasto ×
+  function enableSwipeDismiss(row, id) {
+    const THRESHOLD = 90;
+    let startX = 0, startY = 0, dx = 0, tracking = false, dragging = false, justDragged = false;
+    const reset = () => {
+      row.classList.remove("dragging");
+      row.style.transform = "";
+      row.style.opacity = "";
+    };
+    row.addEventListener("pointerdown", (event) => {
+      if (event.pointerType === "mouse" || event.target.closest(".notification-dismiss")) return;
+      tracking = true; dragging = false; dx = 0;
+      startX = event.clientX; startY = event.clientY;
+    });
+    row.addEventListener("pointermove", (event) => {
+      if (!tracking) return;
+      const moveX = event.clientX - startX;
+      const moveY = event.clientY - startY;
+      if (!dragging) {
+        if (Math.abs(moveX) < 10 || Math.abs(moveX) < Math.abs(moveY)) return;
+        dragging = true;
+        row.setPointerCapture(event.pointerId);
+        row.classList.add("dragging");
+      }
+      dx = moveX;
+      row.style.transform = `translateX(${dx}px)`;
+      row.style.opacity = String(Math.max(0.25, 1 - Math.abs(dx) / Math.max(1, row.offsetWidth)));
+    });
+    const finish = () => {
+      if (!tracking) return;
+      tracking = false;
+      if (!dragging) return;
+      dragging = false;
+      justDragged = true;
+      setTimeout(() => { justDragged = false; }, 50);
+      if (Math.abs(dx) >= THRESHOLD) {
+        row.classList.remove("dragging");
+        row.style.transform = `translateX(${dx > 0 ? "110%" : "-110%"})`;
+        row.style.opacity = "0";
+        setTimeout(() => dismissItem(id), 160);
+      } else {
+        reset();
+      }
+    };
+    row.addEventListener("pointerup", finish);
+    row.addEventListener("pointercancel", () => {
+      if (tracking && dragging) reset();
+      tracking = false; dragging = false;
+    });
+    // dopo il trascinamento il click sul pulsante non deve aprire la notifica
+    row.addEventListener("click", (event) => {
+      if (!justDragged) return;
+      event.stopPropagation();
+      event.preventDefault();
+    }, true);
+  }
+
+  async function dismissItem(id) {
+    const scope = cacheScope;
+    if (!scope) return;
+    try {
+      const state = cleanState(await getState(scope));
+      state.items = state.items.filter((item) => item.id !== id);
+      await dbSet(stateKey(scope), state);
+      if (scope !== cacheScope) return;
+      updateBadge(state);
+      if ($("notifications-dialog").open) renderDialog(state);
+      if (!$("view-debug")?.hidden) await refreshDebugPanel();
+    } catch (error) {
+      console.error("Impossibile rimuovere la notifica.", error);
+      $("notifications-list")?.append(element("p", "notifications-error", "Impossibile rimuovere la notifica. Riprova."));
     }
   }
 
@@ -389,9 +470,13 @@ const Notifications = (() => {
         dialog.close();
         return;
       }
+      renderDialog(state);   // la lista mostra ancora le novità come "non lette"...
+      if (state.items.some((item) => !item.readAt)) {   // ...ma il bollino si azzera all'apertura
+        const now = Date.now();
+        for (const item of state.items) item.readAt ||= now;
+        updateBadge(state);
+      }
       await dbSet(stateKey(scope), state);
-      updateBadge(state);
-      renderDialog(state);
     } catch (error) {
       console.error("Impossibile aprire le notifiche locali.", error);
       renderDialog({ items: [] }, error);

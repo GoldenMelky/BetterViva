@@ -118,26 +118,34 @@ const Absences = (() => {
     root().append(tabs);
   }
 
+  // Ore perse nell'anno: assenze, uscite e ritardi (i ritardi brevi ABR1 sono in minuti)
+  function totalAbsenceHours() {
+    let total = 0;
+    for (const item of events) {
+      const value = Number(text(item.evtValue).replace(",", "."));
+      if (!Number.isFinite(value) || value <= 0) continue;
+      total += item.evtCode === "ABR1" ? value / 60 : value;
+    }
+    return total;
+  }
+
   function renderAnnualSummary() {
     const summary = el("section", "absence-annual-summary");
     const heading = el("div", "absence-annual-heading");
-    heading.append(el("h2", "", "Monte ore annuo"));
+    heading.append(el("h2", "", "Totale ore di assenza"));
     heading.append(el("span", "", "Anno scolastico corrente"));
     summary.append(heading);
 
-    const total = el(
-      "strong",
-      "absence-annual-value",
-      loading ? "Caricamento…" : "Dato non disponibile",
-    );
-    const note = el(
-      "p",
-      "absence-annual-note",
-      loading
-        ? "Recupero dei dati dell’anno scolastico."
-        : `ClasseViva non fornisce il totale delle ore annuali. Eventi registrati: ${events.length}.`,
-    );
-    summary.append(total, note);
+    if (loading) {   // lo spinner è già sotto, nella lista
+      summary.append(el("strong", "absence-annual-value", "—"));
+      root().append(summary);
+      return;
+    }
+    const hours = Math.round(totalAbsenceHours() * 10) / 10;
+    const label = `${new Intl.NumberFormat("it-IT", { maximumFractionDigits: 1 }).format(hours)} ${hours === 1 ? "ora" : "ore"}`;
+    const counts = [0, 1, 2].map((type) => events.filter((item) => typeOf(item) === type).length);
+    const note = `Assenze ${counts[0]} · Ritardi ${counts[1]} · Uscite ${counts[2]}`;
+    summary.append(el("strong", "absence-annual-value", label), el("p", "absence-annual-note", note));
     root().append(summary);
   }
 
@@ -401,7 +409,7 @@ const Absences = (() => {
     root().replaceChildren();
     renderHeader();
     if (loading) {
-      root().append(el("p", "absence-empty", "Caricamento assenze e giustificazioni…"));
+      root().append(createSpinner("absence-empty"));
       return;
     }
     if (loadError && !hasCachedData) {

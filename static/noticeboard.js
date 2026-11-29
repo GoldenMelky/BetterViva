@@ -329,7 +329,7 @@ const Noticeboard = (() => {
     const text = selected.content?.item?.text || bodyOf(selected.item);
     detail.append(element("div", "noticeboard-detail-text",
       typeof text === "string" ? text : textValue(text)));
-    if (selected.loading) detail.append(element("p", "noticeboard-loading", "Caricamento del contenuto…"));
+    if (selected.loading) detail.append(createSpinner("noticeboard-loading"));
     if (selected.error) detail.append(element("p", "noticeboard-error", selected.error));
     if (selected.success) detail.append(element("p", "noticeboard-response-success", selected.success));
     if (selected.content?.reply?.replText) {
@@ -345,7 +345,7 @@ const Noticeboard = (() => {
     root().replaceChildren();
     renderHeader();
     if (loading && loadingVisible) {
-      root().append(element("p", "noticeboard-loading", "Caricamento della bacheca…"));
+      root().append(createSpinner("noticeboard-loading"));
     } else if (loadError) {
       root().append(element("p", "noticeboard-error", loadError));
       root().append(button("Riprova", "noticeboard-retry", load));

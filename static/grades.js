@@ -10,6 +10,7 @@ const Grades = (() => {
   let subjectId = null;
   let loading = false;
   let loadPromise = null;
+  let pendingSubject = null;   // materia da aprire appena i dati sono pronti (da Materie)
 
   const el = (tag, cls, text) => {
     const node = document.createElement(tag);
@@ -41,14 +42,48 @@ const Grades = (() => {
     return year && month && day ? `${day}/${month}/${year}` : value;
   };
 
+  // Tipo di prova dedotto da componentDesc (es. "Scritto", "Orale", "Pratico")
+  const KINDS = [
+    { key: "written", label: "Scritto", test: /scritt/i },
+    { key: "oral", label: "Orale", test: /oral|interrog/i },
+    { key: "practical", label: "Pratico", test: /pratic|laborator/i },
+  ];
+  const gradeKind = (grade) => {
+    const description = String(grade.componentDesc || "");
+    return KINDS.find((kind) => kind.test.test(description))?.key || null;
+  };
+  // Voto e peso (weightFactor è una percentuale: 100 = peso 1) se il voto entra nella media, altrimenti null
+  const contribution = (grade) => {
+    if (grade.canceled || grade.noAverage) return null;
+    const value = grade.decimalValue;
+    const weight = grade.weightFactor === undefined ? 100 : grade.weightFactor;
+    const valid = (item) => item !== null && item !== undefined && item !== "" && typeof item !== "boolean"
+      && Number.isFinite(Number(item));
+    if (!valid(value) || !valid(weight) || Number(weight) <= 0) return null;
+    return { value: Number(value), weight: Number(weight) / 100 };
+  };
+  const averageOf = (items) => {
+    const totalWeight = items.reduce((sum, item) => sum + item.weight, 0);
+    return totalWeight ? items.reduce((sum, item) => sum + item.value * item.weight, 0) / totalWeight : null;
+  };
+  // Chiave per ordinare le materie dall'ultimo voto preso (data, poi posizione di visualizzazione)
+  const latestGradeKey = (subject) => (subject.grades || [])
+    .map((grade) => `${grade.evtDate || ""}|${String(Number(grade.displaPos || 0)).padStart(8, "0")}`)
+    .sort().at(-1) || "";
+  const bySubjectLatestGrade = (stats) => (
+    stats ? { ...stats, subjects: [...(stats.subjects || [])]
+      .sort((left, right) => latestGradeKey(right).localeCompare(latestGradeKey(left))) } : stats
+  );
+
   function periods() {
     return data?.periods || [];
   }
 
+  // Le materie sono sempre in ordine di ultimo voto: tab, lista e pager condividono lo stesso ordine
   function selectedStats() {
-    return periodPos == null
+    return bySubjectLatestGrade(periodPos == null
       ? data?.overall
-      : periods().find((period) => period.periodPos === periodPos) || data?.overall;
+      : periods().find((period) => period.periodPos === periodPos) || data?.overall);
   }
 
   function centerPeriodTab(tabs, behavior = "instant") {
@@ -150,6 +185,24 @@ const Grades = (() => {
     return `Dal ${formattedDate(dates[0])} al ${formattedDate(dates.at(-1))}`;
   }
 
+  // Media separata di scritto, orale e pratico (solo i tipi che hanno almeno un voto)
+  function renderKindAverages(grades) {
+    const row = el("div", "grade-kind-averages");
+    for (const kind of KINDS) {
+      const items = grades.filter((grade) => gradeKind(grade) === kind.key).map(contribution).filter(Boolean);
+      if (!items.length) continue;
+      const average = averageOf(items);
+      const card = el("div", `grade-kind ${colorForAverage(average)}`);
+      card.append(
+        el("span", "grade-kind-label", kind.label),
+        el("strong", "grade-kind-value", formattedAverage(average)),
+        el("span", "grade-kind-count", `${items.length} ${items.length === 1 ? "voto" : "voti"}`),
+      );
+      row.append(card);
+    }
+    return row.childElementCount ? row : null;
+  }
+
   function renderOverview(stats) {
     const summary = el("section", "grade-summary");
     summary.append(renderRing(stats?.average));
@@ -157,6 +210,8 @@ const Grades = (() => {
     text.append(el("h1", "", "Media generale"));
     text.append(el("p", "", datesLabel(stats)));
     summary.append(text);
+    const kinds = renderKindAverages((stats?.subjects || []).flatMap((subject) => subject.grades));
+    if (kinds) summary.classList.add("with-kinds");
 
     const list = el("div", "grade-subject-list");
     for (const subject of stats?.subjects || []) {
@@ -171,7 +226,7 @@ const Grades = (() => {
       list.append(row);
     }
     if (!list.childElementCount) list.append(el("p", "grade-empty", "Nessun voto per questo periodo."));
-    root().replaceChildren(renderPeriodNav(), summary, list);
+    root().replaceChildren(renderPeriodNav(), summary, ...(kinds ? [kinds] : []), list);
   }
 
   function renderPeriodNav(showBack = false) {
@@ -186,7 +241,10 @@ const Grades = (() => {
     const date = formattedDate(grade.evtDate);
     const fallbackTitle = [date, component].filter(Boolean).join(" - ");
     const details = el("div", "grade-sheet-details");
-    details.append(el("h2", "sheet-title", grade.subjectName || grade.subjectDesc || "Voto"));
+    const subjectTitle = el("h2", "sheet-title");
+    const subjectName = grade.subjectName || grade.subjectDesc || "Voto";
+    subjectTitle.append(grade.subjectId == null ? subjectName : createSubjectLink(subjectName, grade.subjectId));
+    details.append(subjectTitle);
     if (fallbackTitle) details.append(el("p", "sheet-meta", fallbackTitle));
     const heading = el("div", "grade-sheet-heading");
     heading.append(value, details);
@@ -236,44 +294,115 @@ const Grades = (() => {
     return false;
   }
 
+  // Calcolatore: si scelgono i voti da considerare (per tipo di prova o a mano) e si simula il prossimo voto
   function openCalculator(subject) {
-    const contributions = subject.grades
-      .filter((grade) => !grade.canceled && !grade.noAverage)
-      .map((grade) => ({
-        value: grade.decimalValue,
-        weight: grade.weightFactor === undefined ? 1 : grade.weightFactor,
-      }))
-      .filter(({ value, weight }) => (
-        value !== null && value !== undefined && value !== "" && typeof value !== "boolean"
-        && weight !== null && weight !== "" && typeof weight !== "boolean"
-        && Number.isFinite(Number(value)) && Number.isFinite(Number(weight)) && Number(weight) > 0
-      ))
-      // weightFactor è una percentuale (100 = peso 1)
-      .map(({ value, weight }) => ({ value: Number(value), weight: Number(weight) / 100 }));
-    const totalWeight = contributions.reduce((sum, grade) => sum + grade.weight, 0);
-    const average = totalWeight
-      ? contributions.reduce((sum, grade) => sum + grade.value * grade.weight, 0) / totalWeight
-      : 0;
-    const initialTarget = average < 6
+    const eligible = subject.grades
+      .map((grade) => {
+        const part = contribution(grade);
+        return part && { grade, kind: gradeKind(grade), ...part, on: true };
+      })
+      .filter(Boolean)
+      .sort((a, b) => String(b.grade.evtDate || "").localeCompare(String(a.grade.evtDate || "")));
+    const chosen = () => eligible.filter((item) => item.on);
+    const average = () => averageOf(chosen()) ?? 0;
+    const totalWeight = () => chosen().reduce((sum, item) => sum + item.weight, 0);
+    const startTarget = (value) => value < 6
       ? 6
-      : Math.min(10, Math.ceil((average + 1) * 2 - 1e-9) / 2);
-    let target = initialTarget;
+      : Math.min(10, Math.ceil((value + 1) * 2 - 1e-9) / 2);
+    let target = startTarget(average());
     let extraGrades = 0;
+    let listOpen = false;
+
+    // cambia la selezione e riparte la simulazione dalla nuova media
+    function setSelection(test) {
+      for (const item of eligible) item.on = test(item);
+      resetSimulation();
+    }
+    function resetSimulation() {
+      target = startTarget(average());
+      extraGrades = 0;
+      Sheet.update(...renderCalculator());
+    }
+    const sameSelection = (test) => eligible.every((item) => item.on === test(item));
+
+    function renderSelector() {
+      const box = el("div", "grade-calculator-selector");
+      box.append(el("p", "grade-calculator-label", "Voti considerati"));
+      const chips = el("div", "grade-calculator-chips");
+      chips.setAttribute("role", "group");
+      chips.setAttribute("aria-label", "Tipo di prova");
+      const options = [{ label: "Tutti", test: () => true }];
+      for (const kind of KINDS) {
+        if (eligible.some((item) => item.kind === kind.key)) {
+          options.push({ label: kind.label, test: (item) => item.kind === kind.key });
+        }
+      }
+      if (eligible.some((item) => item.kind === null) && options.length > 1) {
+        options.push({ label: "Altro", test: (item) => item.kind === null });
+      }
+      if (options.length > 1) {
+        for (const option of options) {
+          const active = sameSelection(option.test);
+          const chip = button(option.label, `grade-calculator-chip${active ? " active" : ""}`,
+            () => setSelection(option.test));
+          chip.setAttribute("aria-pressed", String(active));
+          chips.append(chip);
+        }
+        box.append(chips);
+      }
+      const count = chosen().length;
+      const toggle = button(
+        `${listOpen ? "Nascondi" : "Scegli a mano"} · ${count} di ${eligible.length} voti`,
+        "grade-calculator-toggle",
+        () => { listOpen = !listOpen; Sheet.update(...renderCalculator()); },
+      );
+      toggle.setAttribute("aria-expanded", String(listOpen));
+      box.append(toggle);
+      if (listOpen) {
+        const list = el("div", "grade-calculator-picks");
+        list.setAttribute("role", "group");
+        list.setAttribute("aria-label", "Voti da considerare");
+        for (const item of eligible) {
+          const row = button("", `grade-calculator-pick${item.on ? " on" : ""}`, () => {
+            item.on = !item.on;
+            resetSimulation();
+          });
+          row.setAttribute("role", "checkbox");
+          row.setAttribute("aria-checked", String(item.on));
+          const check = el("span", "grade-calculator-check");
+          check.setAttribute("aria-hidden", "true");
+          row.append(
+            check,
+            el("span", `grade-value ${colorForGrade(item.grade)}`, item.grade.displayValue || "—"),
+            el("span", "grade-calculator-pick-text",
+              [formattedDate(item.grade.evtDate), item.grade.componentDesc].filter(Boolean).join(" · ")),
+          );
+          list.append(row);
+        }
+        box.append(list);
+      }
+      return box;
+    }
 
     function renderCalculator() {
-      const requiredCount = target <= average
+      const currentAverage = average();
+      const weight = totalWeight();
+      const requiredCount = target <= currentAverage
         ? 0
         : target >= 10
           ? 1
-          : Math.max(1, Math.ceil(totalWeight * (target - average) / (10 - target) - 1e-9));
+          : Math.max(1, Math.ceil(weight * (target - currentAverage) / (10 - target) - 1e-9));
       const gradeCount = requiredCount + extraGrades;
       const neededGrade = gradeCount
         ? Math.min(10, Math.max(1, Math.ceil(
-          (target + totalWeight * (target - average) / gradeCount) * 2 - 1e-9,
+          (target + weight * (target - currentAverage) / gradeCount) * 2 - 1e-9,
         ) / 2))
         : null;
       const nodes = [];
       nodes.push(el("h2", "sheet-title", subject.subjectName || subject.subjectDesc || "Materia"));
+      nodes.push(renderSelector());
+      nodes.push(el("p", "grade-calculator-current",
+        chosen().length ? `Media dei voti scelti: ${formattedAverage(currentAverage)}` : "Nessun voto scelto: si parte da zero."));
 
       const targetGroup = el("div", "grade-calculator-target");
       targetGroup.setAttribute("role", "group");
@@ -314,7 +443,7 @@ const Grades = (() => {
       grades.append(addGrade);
       nodes.push(grades);
 
-      if (target >= 10 && average < 10) {
+      if (target >= 10 && currentAverage < 10) {
         nodes.push(el("p", "grade-calculator-note", "La media del 10 non è raggiungibile con un numero finito di voti."));
       } else if (gradeCount === 0) {
         nodes.push(el("p", "grade-calculator-note", "Hai già raggiunto questa media. Aggiungi un voto per simulare il risultato."));
@@ -337,6 +466,8 @@ const Grades = (() => {
     text.append(el("p", "", `${subject.grades.length} Voti`));
     text.append(button("Calcola voto", "grade-calculator-open", () => openCalculator(subject)));
     summary.append(text);
+    const kinds = renderKindAverages(subject.grades);
+    if (kinds) summary.classList.add("with-kinds");
 
     const page = el("div", "grade-subject-page");
     const list = el("div", "grade-list");
@@ -357,7 +488,7 @@ const Grades = (() => {
       row.append(text);
       list.append(row);
     }
-    page.append(summary, list);
+    page.append(summary, ...(kinds ? [kinds] : []), list);
     return page;
   }
 
@@ -451,7 +582,7 @@ const Grades = (() => {
     pendingData = null;
     root().replaceChildren();
     const loadingTimer = setTimeout(() => {
-      if (loading) root().replaceChildren(el("p", "grade-loading", "Caricamento voti…"));
+      if (loading) root().replaceChildren(createSpinner("grade-loading"));
     }, loadingIndicatorDelay);
     try {
       const response = await api("/api/grades");
@@ -463,6 +594,10 @@ const Grades = (() => {
       if (periods().length <= 1 || (periodPos != null && !periods().some((period) => period.periodPos === periodPos))) {
         periodPos = null;
         subjectId = null;
+      }
+      if (pendingSubject != null) {
+        subjectId = pendingSubject;
+        pendingSubject = null;
       }
       render();
     } catch (error) {
@@ -486,8 +621,24 @@ const Grades = (() => {
     }
   }
 
+  // Apre direttamente la pagina dei voti di una materia (chi chiama gestisce la history)
+  async function openSubject(id) {
+    show("grades");
+    periodPos = null;
+    subjectId = null;
+    pendingSubject = id;
+    root().replaceChildren();
+    await load();
+    if (pendingSubject != null) {
+      subjectId = pendingSubject;
+      pendingSubject = null;
+      render();
+    }
+  }
+
   function open() {
     show("grades");
+    pendingSubject = null;
     subjectId = null;
     root().replaceChildren();
     return load();
@@ -524,5 +675,5 @@ const Grades = (() => {
     }
   });
 
-  return { open, openGradeByIdentity, handleBack, isDetail };
+  return { open, openSubject, openGradeByIdentity, handleBack, isDetail };
 })();
