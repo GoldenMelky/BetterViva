@@ -41,10 +41,18 @@ COOKIE = "bv_session"
 # Metti BV_SECURE_COOKIE=0 solo per provare in locale senza HTTPS
 SECURE = os.getenv("BV_SECURE_COOKIE", "1") == "1"
 STATIC = Path(__file__).parent / "static"
+# Novità e comunicazioni pubbliche (vedi README). Il client le legge anche da altre fonti:
+# le loro origini vanno elencate qui, perché la CSP (connect-src) altrimenti le blocca.
+NEWS_FILE = Path(__file__).parent / "news" / "news.json"
+NEWS_EXTERNAL_ORIGINS = ("https://raw.githubusercontent.com",)
+NEWS_MAX_ITEMS = 30
+NEWS_ID = re.compile(r"^[\w.\-]{1,64}$")
+NEWS_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 app = FastAPI(docs_url=None, redoc_url=None)
 db.init_db()
 
+news_cache: dict = {"mtime": None, "items": []}   # contenuto validato di news.json
 sessions: dict[str, dict] = {}         # sid -> {user: Utente, name, expires}
 attempts: dict[str, list[float]] = {}  # ip -> timestamp dei tentativi di login
 feedback_attempts: dict[str, list[float]] = {}
@@ -190,7 +198,8 @@ async def security_headers(request: Request, call_next):
     response = await call_next(request)
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; style-src 'self'; script-src 'self'; "
-        "img-src 'self' data:; frame-ancestors 'none'"
+        "img-src 'self' data:; frame-ancestors 'none'; "
+        f"connect-src 'self' {' '.join(NEWS_EXTERNAL_ORIGINS)}"
     )
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
@@ -1027,6 +1036,63 @@ async def logout(request: Request, response: Response):
     response.delete_cookie(COOKIE)
     
     return {"ok": True}
+
+
+def clean_news_item(raw: object) -> dict | None:
+    """Valida una voce di news.json; restituisce None se non è utilizzabile."""
+    if not isinstance(raw, dict):
+        return None
+    item_id = raw.get("id")
+    if not isinstance(item_id, str) or not NEWS_ID.match(item_id):
+        return None
+
+    def short(key: str, limit: int) -> str:
+        value = raw.get(key)
+        return value.strip()[:limit] if isinstance(value, str) else ""
+
+    def day(key: str) -> str:
+        value = raw.get(key)
+        return value if isinstance(value, str) and NEWS_DAY.match(value) else ""
+
+    content = raw.get("content", "")
+    if isinstance(content, list):  # comodo da scrivere a mano: una riga per elemento
+        content = "\n".join(row for row in content if isinstance(row, str))
+    return {
+        "id": item_id,
+        "type": "announcement" if raw.get("type") == "announcement" else "update",
+        "title": short("title", 120),
+        "subtitle": short("subtitle", 200),
+        "date": day("date"),
+        "expires": day("expires"),
+        "format": "html" if raw.get("format") == "html" else "markdown",
+        "content": content.strip()[:20000] if isinstance(content, str) else "",
+    }
+
+
+@app.get("/api/news")
+def get_news():
+    """Novità e comunicazioni di BetterViva, lette da news/news.json (pubblico, senza login).
+
+    Il file viene riletto solo quando cambia; le voci scadute (`expires`) non vengono inviate.
+    Se il file manca o è rotto risponde con l'ultimo contenuto valido (o con l'elenco vuoto).
+    """
+    try:
+        mtime = NEWS_FILE.stat().st_mtime
+    except OSError:
+        return {"items": []}
+    if news_cache["mtime"] != mtime:
+        try:
+            data = json.loads(NEWS_FILE.read_text(encoding="utf-8"))
+            raw_items = data.get("items") if isinstance(data, dict) else None
+            if not isinstance(raw_items, list):
+                raise ValueError("`items` deve essere una lista")
+        except (OSError, ValueError):
+            log.exception("news/news.json non è leggibile")
+            return {"items": news_cache["items"]}
+        news_cache["items"] = [i for i in map(clean_news_item, raw_items[:NEWS_MAX_ITEMS]) if i]
+        news_cache["mtime"] = mtime
+    today = date.today().isoformat()
+    return {"items": [i for i in news_cache["items"] if not i["expires"] or i["expires"] >= today]}
 
 
 @app.get("/")

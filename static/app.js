@@ -25,6 +25,7 @@ const dbSet = (k, v) => kv("readwrite", (s) => s.put(v, k));
 const dbDelete = (k) => kv("readwrite", (s) => s.delete(k));
 const dbClear = async () => {
   Notifications.clear();
+  News.reset();
   appDataPrefetchStarted = false;
   apiRefreshStarted.clear();
   await kv("readwrite", (s) => s.clear());
@@ -480,6 +481,7 @@ async function refreshCachedApiEndpoints() {
     console.error("Impossibile riaggiornare gli endpoint API al ritorno nell’app.", error);
   }
   await Notifications.refreshBadge();
+  News.check();
 }
 
 /* ---------- Interfaccia ---------- */
@@ -603,6 +605,7 @@ function showHome(promptColors = false) {
   replaceView("home");
   Home.load();
   prefetchSecondaryData();
+  News.check();
   if (promptColors === true) Settings.promptColorSetup(() => showHome());
   InstallPrompt.show();
 }
@@ -836,6 +839,8 @@ window.addEventListener("bv-notification-open", ({ detail }) => {
         console.error("Impossibile aprire l’avviso dalla notifica.", error);
         $("status").textContent = "Impossibile aprire questo avviso.";
       });
+  } else if (detail?.view === "news") {
+    News.openItem(detail.news);
   } else if (detail?.view === "notes") {
     navigateTo("notes");
     Notes.open().then(() => Notes.openEntryByIdentity(detail.evtCode, detail.evtId))

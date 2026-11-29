@@ -99,6 +99,17 @@
     <div id="notifications-list" class="notifications-list"></div>
     <button id="notifications-clear" class="notifications-clear" type="button">Pulisci tutte le notifiche</button>
   </dialog>
+  <dialog id="news-dialog" class="notifications-dialog news-dialog" aria-labelledby="news-title">
+    <div class="notifications-heading">
+      <h2 id="news-title"></h2>
+      <button id="news-close" class="header-button" type="button" aria-label="Chiudi" title="Chiudi">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <p id="news-subtitle" class="news-subtitle"></p>
+    <time id="news-date" class="news-date" hidden></time>
+    <div id="news-body" class="rich-text news-body"></div>
+  </dialog>
   <!-- Pulsante home/indietro: app.js ne clona uno all'inizio di ogni vista (tranne home, accesso e setup) -->
   <template id="view-back-template">
     <div class="view-bar">
@@ -210,6 +221,7 @@
         <button id="debug-add-task" type="button">Notifica ultimo compito</button>
         <button id="debug-add-grade" type="button">Notifica ultimo voto</button>
         <button id="debug-add-notice" type="button">Notifica ultimo avviso</button>
+        <button id="debug-add-news" type="button">Simula aggiornamento (banner)</button>
         <button id="debug-clear-notifications" class="secondary" type="button">Pulisci notifiche</button>
       </div>
       <p id="debug-notifications-status" class="debug-status" role="status" aria-live="polite"></p>
@@ -260,6 +272,9 @@
   <script src="/static/setup.js"></script>
   <script src="/static/settings.js"></script>
   <script src="/static/notifications.js"></script>
+  <script src="/static/richtext.js"></script>
+  <script src="/static/news.js"></script>
+  <script src="/static/banners.js"></script>
   <script src="/static/install-prompt.js"></script>
   <script src="/static/app.js"></script>
   <script src="/static/pwa.js"></script>

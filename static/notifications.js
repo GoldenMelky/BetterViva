@@ -2,6 +2,7 @@
 
 const Notifications = (() => {
   const RETENTION_MS = 1 * 60 * 60 * 1000;
+  const NEWS_RETENTION_MS = 14 * 24 * 60 * 60 * 1000;   // le novità di BetterViva restano più a lungo
   const MAX_ITEMS = 100;
   const $ = (id) => document.getElementById(id);
   const stateKey = (scope) => `notifications:${scope}`;
@@ -18,9 +19,10 @@ const Notifications = (() => {
   const text = (value) => typeof value === "string" || typeof value === "number" ? String(value) : "";
 
   function cleanState(state) {
-    const cutoff = Date.now() - RETENTION_MS;
+    const now = Date.now();
     state.items = (Array.isArray(state.items) ? state.items : [])
-      .filter((item) => Number.isFinite(item.createdAt) && item.createdAt >= cutoff)
+      .filter((item) => Number.isFinite(item.createdAt)
+        && item.createdAt >= now - (item.type === "news" ? NEWS_RETENTION_MS : RETENTION_MS))
       .sort((left, right) => right.createdAt - left.createdAt)
       .slice(0, MAX_ITEMS);
     state.snapshots ||= {};
@@ -138,7 +140,8 @@ const Notifications = (() => {
       : new Intl.DateTimeFormat("it-IT", { day: "2-digit", month: "2-digit", year: "numeric" }).format(date);
   }
 
-  function createItem(type, title, description, target) {
+  // change: "new" | "modified" | "removed" (serve al banner di riepilogo)
+  function createItem(type, title, description, target, change = "new") {
     return {
       id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`,
       type,
@@ -146,6 +149,7 @@ const Notifications = (() => {
       description,
       eventDate: target.eventDate || "",
       target,
+      change,
       createdAt: Date.now(),
       readAt: null,
     };
@@ -207,19 +211,19 @@ const Notifications = (() => {
       if (!old) {
         items.push(createItem("event", eventTitle(event, "new"), event.text, {
           view: "home", date: event.date, eventDate: event.date, eventId: event.id, event,
-        }));
+        }, "new"));
       } else if (old.date !== event.date || old.subject !== event.subject
         || old.teacher !== event.teacher || old.text !== event.text || old.kind !== event.kind) {
         items.push(createItem("event", eventTitle(event, "modified"), event.text, {
           view: "home", date: event.date, eventDate: event.date, eventId: event.id, event,
-        }));
+        }, "modified"));
       }
     }
     for (const event of previous) {
       if (!matchedOld.has(event.id)) {
         items.push(createItem("event", eventTitle(event, "removed"), event.text, {
           view: "home", date: event.date, eventDate: event.date, eventId: event.id, event: { ...event, removed: true },
-        }));
+        }, "removed"));
       }
     }
     return items;
@@ -243,7 +247,7 @@ const Notifications = (() => {
             evtDate: grade.date,
             componentDesc: grade.componentDesc,
           },
-        })];
+        }, old ? "modified" : "new")];
     });
   }
 
@@ -254,7 +258,8 @@ const Notifications = (() => {
       if (old && old.title === notice.title && old.date === notice.date) return [];
       return [createItem("notice",
         `${old ? "Comunicazione modificata" : "Nuova comunicazione"} - ${notice.title || "Comunicazione"}`,
-        "", { view: "noticeboard", eventDate: notice.date, evtCode: notice.evtCode, pubId: notice.pubId })];
+        "", { view: "noticeboard", eventDate: notice.date, evtCode: notice.evtCode, pubId: notice.pubId },
+        old ? "modified" : "new")];
     });
   }
 
@@ -281,7 +286,7 @@ const Notifications = (() => {
   }
 
   function groupLabel(type) {
-    return ({ event: "Agenda", grade: "Voti", notice: "Bacheca", note: "Note" })[type] || "Novità";
+    return ({ news: "BetterViva", event: "Agenda", grade: "Voti", notice: "Bacheca", note: "Note" })[type] || "Novità";
   }
 
   function renderDialog(state, error = "") {
@@ -295,7 +300,7 @@ const Notifications = (() => {
     if (!state.items.length) {
       list.append(element("p", "notifications-empty", "Nessuna novità nell'ultima ora."));
     } else {
-      for (const type of ["event", "grade", "notice", "note"]) {
+      for (const type of ["news", "event", "grade", "notice", "note"]) {
         const items = state.items.filter((item) => item.type === type);
         if (!items.length) continue;
         const group = element("section", "notifications-group");
@@ -616,14 +621,43 @@ const Notifications = (() => {
     updateBadge(null);
   }
 
+  // Avvisa i banner (banners.js) che sono arrivate notifiche nuove
+  function announceAdded(items) {
+    window.dispatchEvent(new CustomEvent("bv-notifications-added", { detail: { items } }));
+  }
+
+  // Aggiunge le novità di BetterViva (aggiornamenti/comunicazioni, vedi news.js) alla lista
+  async function addNews(list) {
+    const scope = cacheScope;
+    const currentGeneration = generation;
+    if (!scope || !Array.isArray(list) || !list.length) return [];
+    const state = cleanState(await getState(scope));
+    const added = [];
+    for (const news of list) {
+      if (state.items.some((item) => item.type === "news" && item.target?.news?.id === news.id)) continue;
+      const item = createItem("news", news.title, news.subtitle, { view: "news", eventDate: news.date, news });
+      state.items.push(item);
+      added.push(item);
+    }
+    if (!added.length) return [];
+    cleanState(state);
+    if (currentGeneration !== generation || scope !== cacheScope) return [];
+    await dbSet(stateKey(scope), state);
+    updateBadge(state);
+    if ($("notifications-dialog").open) renderDialog(state);
+    announceAdded(added);
+    return added;
+  }
+
   async function processUpdate(scope, detail, currentGeneration) {
     const next = snapshotFor(detail.path, detail.data);
     if (!next) return;
     const state = cleanState(await getState(scope));
     const previous = state.snapshots[detail.path]
       || (detail.previous ? snapshotFor(detail.path, detail.previous) : null);
+    let diff = [];
     if (previous) {
-      const diff = detail.path === "/api/events" ? diffEvents(previous, next)
+      diff = detail.path === "/api/events" ? diffEvents(previous, next)
         : detail.path === "/api/grades" ? diffGrades(previous, next)
           : detail.path === "/api/notes" ? diffNotes(previous, next)
             : diffNotices(previous, next);
@@ -635,6 +669,7 @@ const Notifications = (() => {
     await dbSet(stateKey(scope), state);
     updateBadge(state);
     if ($("notifications-dialog").open) renderDialog(state);
+    if (previous && diff.length) announceAdded(diff);
   }
 
   window.addEventListener("bv-api-cache-update", ({ detail }) => {
@@ -663,5 +698,5 @@ const Notifications = (() => {
     if (!document.hidden) pruneExpired();
   });
 
-  return { open, refreshBadge, refreshDebugPanel, clearItems, clear };
+  return { open, refreshBadge, refreshDebugPanel, clearItems, clear, addNews, markRead: markItemRead };
 })();

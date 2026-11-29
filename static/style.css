@@ -2310,3 +2310,61 @@ body.auth-flow > main {
 /* Materie: la card della media è un pulsante */
 .subject-average-card { width: 100%; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .subject-average-card:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+/* Banner temporanei (banners.js) */
+.banner-stack {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 80;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: calc(env(safe-area-inset-top, 0px) + 10px) 12px 0; pointer-events: none;
+}
+.banner {
+  position: relative; display: flex; align-items: stretch; width: min(100%, 460px);
+  border: 1px solid var(--line); border-radius: 18px; color: var(--text); background: var(--surface-2);
+  box-shadow: 0 10px 32px rgba(0, 0, 0, .55), inset 3px 0 var(--red); pointer-events: auto; touch-action: pan-x;
+  animation: banner-in .42s cubic-bezier(.2, .9, .3, 1.15) both;
+}
+.banner.news { background: var(--card); box-shadow: 0 10px 32px rgba(0, 0, 0, .55), inset 3px 0 var(--red-hi); }
+.banner.leaving { animation: banner-out .3s cubic-bezier(.5, 0, .9, .4) both; pointer-events: none; }
+.banner.refreshed { animation: banner-pulse .35s ease; }
+.banner-main {
+  display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; padding: 12px 6px 12px 16px;
+  border: 0; border-radius: 18px 0 0 18px; color: inherit; background: none; font: inherit; text-align: left; cursor: pointer;
+}
+.banner-title { font-size: .92rem; font-weight: 600; }
+.banner-text { color: var(--soft); font-size: .8rem; line-height: 1.35; }
+.banner-close {
+  flex: 0 0 40px; padding: 0; border: 0; border-radius: 0 18px 18px 0; color: var(--muted); background: none;
+  font: inherit; font-size: 1.3rem; line-height: 1; cursor: pointer;
+}
+.banner-close:hover, .banner-close:focus-visible, .banner-main:focus-visible { color: var(--text); outline: 2px solid var(--soft); outline-offset: -2px; }
+@keyframes banner-in { from { opacity: 0; transform: translateY(-140%) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes banner-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-140%) scale(.96); } }
+@keyframes banner-pulse { 50% { transform: scale(1.02); } }
+@media (prefers-reduced-motion: reduce) {
+  .banner { animation: banner-fade .2s ease both; }
+  .banner.leaving { animation: banner-fade-out .2s ease both; }
+  .banner.refreshed { animation: none; }
+  @keyframes banner-fade { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes banner-fade-out { from { opacity: 1; } to { opacity: 0; } }
+}
+
+/* Novità di BetterViva (news.js) e testo formattato (richtext.js) */
+.news-subtitle { margin: 6px 0 0; color: var(--soft); font-size: .95rem; line-height: 1.4; }
+.news-date { display: block; margin-top: 4px; color: var(--dim); font-size: .75rem; }
+.news-body { max-height: 55vh; margin-top: 14px; overflow-y: auto; }
+.rich-text { color: var(--soft); font-size: .92rem; line-height: 1.5; overflow-wrap: anywhere; }
+.rich-text > :first-child { margin-top: 0; }
+.rich-text > :last-child { margin-bottom: 0; }
+.rich-text p, .rich-text ul, .rich-text ol, .rich-text blockquote, .rich-text pre { margin: 0 0 10px; }
+.rich-text h3, .rich-text h4 { margin: 16px 0 6px; color: var(--text); font-weight: 500; }
+.rich-text h3 { font-size: 1.1rem; }
+.rich-text h4 { font-size: 1rem; }
+.rich-text ul, .rich-text ol { padding-left: 22px; }
+.rich-text li + li { margin-top: 4px; }
+.rich-text strong { color: var(--text); font-weight: 600; }
+.rich-text a { color: var(--red-hi); text-underline-offset: 3px; }
+.rich-text code { padding: 1px 5px; border-radius: 6px; background: var(--surface-2); font-size: .85em; }
+.rich-text pre { padding: 10px 12px; overflow-x: auto; border-radius: 12px; background: var(--surface-2); }
+.rich-text pre code { padding: 0; background: none; }
+.rich-text blockquote { padding-left: 12px; border-left: 3px solid var(--red-low); color: var(--muted); }
+.rich-text hr { margin: 14px 0; border: 0; border-top: 1px solid var(--line); }

@@ -19,14 +19,15 @@ Webapp mobile-first (PWA) sopra le API **non documentate** di ClasseViva (Spaggi
 - `events.py` — unisce agenda + compiti in un elenco di eventi; l'`id` è `sha1(giorno|materia|testo)[:12]`.
 - `verifiche.py` — `classify(text)` riconosce verifiche/interrogazioni (funzione pura, liste di regex in cima).
 - `overrides.py` — applica le correzioni manuali di `kind`. `grades.py` — medie e voti. `timetable.py` — rilevamento orario, anno scolastico (1 set – 31 ago), validazione setup.
+- `news/news.json` — novità/comunicazioni pubbliche (formato nel README); `main.py` le serve in `GET /api/news` (senza login) e allarga la CSP con `connect-src` verso `NEWS_EXTERNAL_ORIGINS`.
 - `sources.py` — stub inutilizzato (`NotImplementedError`): ignoralo. `text.txt` — appunti sulle API delle assenze (riferimento). `improvments.md` — backlog di idee.
 
 **Frontend (`static/`)** — ogni vista è un modulo-IIFE globale (`const Nome = (() => {...; return {open}})()`):
 - `index.html` (tutte le viste come `<section id="view-xxx" hidden>`, dialog, template), `style.css` (un'unica pagina, tema scuro rosso, variabili in `:root`).
 - `app.js` — cuore: IndexedDB (`kv`), credenziali cifrate, `api()` con cache per account, rinnovo sessione, navigazione (`show`, `navigateTo`, `restoreView`, `popstate`), menu, login.
 - Viste: `home.js`, `calendar.js`, `grades.js`, `subjects.js`, `absences.js`, `noticeboard.js` (bacheca), `notes.js`, `settings.js`, `setup.js`.
-- `sheet.js` (bottom sheet `Sheet`, `EventSheet`), `notifications.js` (campanella: confronto di snapshot), `pwa.js` (registra il service worker), `sw.js`, `manifest.webmanifest`.
-- **Ordine degli `<script>` in `index.html`:** sheet, calendar, home, grades, subjects, absences, noticeboard, notes, setup, settings, notifications, **app**, pwa. Un modulo usato da `app.js` va caricato **prima** di `app.js`.
+- `sheet.js` (bottom sheet `Sheet`, `EventSheet`), `notifications.js` (campanella: confronto di snapshot), `banners.js` (banner temporanei: riepilogo registro e novità; ascolta `bv-notifications-added`), `news.js` (legge `SOURCES`, unisce per `id`, crea le notifiche di tipo `news`), `richtext.js` (Markdown/HTML → DOM sicuro, senza `innerHTML`), `pwa.js` (registra il service worker), `sw.js`, `manifest.webmanifest`.
+- **Ordine degli `<script>` in `index.html`:** sheet, calendar, home, grades, subjects, absences, noticeboard, notes, setup, settings, notifications, richtext, news, banners, **app**, pwa. Un modulo usato da `app.js` va caricato **prima** di `app.js`.
 
 ## Come funzionano le cose (da non rompere)
 
@@ -39,6 +40,7 @@ Webapp mobile-first (PWA) sopra le API **non documentate** di ClasseViva (Spaggi
 - **Stato in RAM:** `sessions`, `me_state_cache`, rate limit → **un solo processo** (mai `--workers` > 1); al riavvio le sessioni si perdono e il frontend rifà il login.
 - **Chiave utente nel DB:** in `main.py` si usa `s["studentId"]` (mai un valore dal client). `db.update_options` fa un merge **superficiale** delle chiavi di primo livello.
 - **Lettura = effetto collaterale:** aprire una nota (`leggiNota`) o un avviso (`leggiAvviso`) li segna come letti e il docente lo vede. Non farlo mai in automatico o in prefetch: solo su azione esplicita dell'utente. Le note non lette hanno testo `"..."`.
+- **Banner e novità:** ogni notifica nuova (diff o `Notifications.addNews`) emette `bv-notifications-added`; `banners.js` raggruppa quelle del registro in un solo banner (attesa 1,2 s, max 4 s). Le notifiche `news` durano 14 giorni (`NEWS_RETENTION_MS`), le altre `RETENTION_MS`. Gli id già visti sono in IndexedDB (`news-seen`). Il contenuto delle novità passa sempre da `RichText.render`, mai da `innerHTML`.
 - **Notifiche:** `notifications.js` confronta snapshot vecchio/nuovo per ogni path (`snapshotFor`, `diffEvents/Grades/Notices/Notes`) e salva per account. `RETENTION_MS` nel codice è 1 ora (il README dice 24: non "correggere" senza chiedere).
 - **Service worker (`sw.js`):** cache-first per `/` e `/static/*`. Solo i file in `SHELL` vengono ricontrollati all'avvio e aggiornati; un file **non** in `SHELL` resta in cache per sempre alla prima versione scaricata. `/api/*` non passa mai di lì.
 - **ID evento** = hash di data+materia+testo normalizzato: cambiare `_norm`/`_event` in `events.py` invalida `event_done` ed `event_overrides` già salvati.

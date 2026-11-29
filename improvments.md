@@ -51,7 +51,7 @@
 - [ ] feedback aptico
 - [ ] animazioni
 - [ ] guida dell'app quando ti iscrivi
-- [ ] aggiornamenti per nuove funzioni
+- [x] aggiornamenti per nuove funzioni
 - [ ] TEMI
 - [ ] IDEA: endpoint unico per ricavare tutto, utile per quando apri l'app
 - [ ] avviso nella home quando hai da giustificare degli eventi
