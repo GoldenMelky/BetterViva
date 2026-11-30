@@ -527,19 +527,96 @@ const menuViews = new Set(["home", "grades", "subjects", "absences", "noticeboar
 // (iPad) diventa una sidebar fissa e retraibile sotto la title bar
 const sidebarQuery = window.matchMedia("(min-width: 1024px) and (orientation: landscape)");
 
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+// Apertura/chiusura del pulsante flottante: le voci entrano a cascata dal basso e,
+// alla chiusura, ricadono verso il pulsante prima di sparire
+let fabTimer = 0;
+function setFabOpen(open) {
+  const menu = $("app-menu"), button = $("menu-button");
+  clearTimeout(fabTimer);
+  button.setAttribute("aria-expanded", String(open));
+  button.classList.toggle("is-open", open);
+  if (open) {
+    const items = [...menu.querySelectorAll(".menu-item:not(.menu-collapse):not([hidden])")];
+    items.forEach((item, i) => {
+      item.style.setProperty("--o", i);                    // ordine di uscita (dall'alto)
+      item.style.setProperty("--i", items.length - 1 - i); // ordine di entrata (dal pulsante)
+    });
+    menu.classList.remove("closing");
+    menu.hidden = false;
+    return;
+  }
+  if (menu.hidden) return;
+  if (reducedMotion.matches) {
+    menu.hidden = true;
+    return;
+  }
+  const count = menu.querySelectorAll(".menu-item:not(.menu-collapse):not([hidden])").length;
+  menu.classList.add("closing");
+  fabTimer = setTimeout(() => {
+    menu.hidden = true;
+    menu.classList.remove("closing");
+  }, 200 + count * 18);
+}
+
+// Sidebar: il cerchio rosso della voce attiva "cade a goccia" da una voce all'altra
+let dropY = null;
+function placeMenuDrop(animate) {
+  const menu = $("app-menu"), drop = $("menu-drop");
+  const icon = menu.querySelector('.menu-item[aria-current="page"] .menu-icon');
+  if (menu.hidden || !icon || !document.body.classList.contains("has-sidebar")) {
+    drop.hidden = true;
+    dropY = null;
+    return;
+  }
+  const m = menu.getBoundingClientRect(), r = icon.getBoundingClientRect();
+  const y = r.top - m.top - menu.clientTop + menu.scrollTop;
+  const from = dropY;
+  dropY = y;
+  drop.getAnimations().forEach((a) => a.cancel());
+  drop.hidden = false;
+  drop.style.left = `${r.left - m.left - menu.clientLeft}px`;
+  drop.style.transform = `translateY(${y}px)`;
+  if (!animate || from === null || from === y || reducedMotion.matches) return;
+  const dist = Math.abs(y - from);
+  drop.animate([
+    { transform: `translateY(${from}px) scale(1, 1)`, easing: "cubic-bezier(.5, 0, .9, .6)" },                 // si stacca piano
+    { transform: `translateY(${from + (y - from) * .8}px) scale(.8, 1.32)`, offset: .6, easing: "ease-out" }, // si allunga cadendo
+    { transform: `translateY(${y}px) scale(1.22, .78)`, offset: .8 },                                         // impatto: si schiaccia
+    { transform: `translateY(${y}px) scale(.94, 1.07)`, offset: .92 },
+    { transform: `translateY(${y}px) scale(1, 1)` },
+  ], { duration: 380 + Math.min(dist, 320) * .6 });
+}
+
 function syncMenuMode(view = currentView) {
+  const menu = $("app-menu");
   const sidebar = sidebarQuery.matches && menuViews.has(view);
+  const wasVisible = !menu.hidden;
   document.body.classList.toggle("has-sidebar", sidebar);
   $("menu-button").hidden = sidebarQuery.matches || !menuViews.has(view);
-  $("menu-button").setAttribute("aria-expanded", "false");
-  $("app-menu").hidden = !sidebar;
-  for (const item of $("app-menu").querySelectorAll(".menu-item")) {
+  for (const item of menu.querySelectorAll(".menu-item")) {
     if (item.id === `menu-${view}`) item.setAttribute("aria-current", "page");
     else item.removeAttribute("aria-current");
   }
+  if (sidebar) {
+    clearTimeout(fabTimer);
+    menu.classList.remove("closing");
+    menu.hidden = false;
+  } else if (!sidebarQuery.matches && menuViews.has(view)) {
+    setFabOpen(false);   // modalità pulsante: se era aperto si chiude con l'animazione
+  } else {
+    clearTimeout(fabTimer);
+    menu.classList.remove("closing");
+    menu.hidden = true;
+    $("menu-button").setAttribute("aria-expanded", "false");
+    $("menu-button").classList.remove("is-open");
+  }
+  placeMenuDrop(wasVisible);
 }
 
 sidebarQuery.addEventListener("change", () => {
+  $("app-menu").hidden = true;   // cambio di modalità: niente animazioni di chiusura
   syncMenuMode();
   window.dispatchEvent(new Event("resize"));   // le viste a scorrimento (home, voti, calendario) ricalcolano le posizioni
 });
@@ -590,7 +667,58 @@ function openProfile() {
   document.querySelector(".sheet").setAttribute("aria-labelledby", "profile-title");
 }
 
+// Cambio schermata: il contenuto uscente scivola verso il basso dissolvendosi, poi quello nuovo
+// sale dal basso aumentando l'opacità. L'uscente è una copia "fantasma" della vista (solo grafica),
+// così il cambio vero resta immediato e il resto del codice trova subito la vista pronta.
+const viewGhosts = new Set();
+
+function createViewGhost(el) {
+  if (!el || el.hidden || reducedMotion.matches) return null;
+  const rect = el.getBoundingClientRect();
+  if (!rect.width || !rect.height) return null;
+  const ghost = el.cloneNode(true);
+  ghost.classList.add("view-ghost");
+  ghost.inert = true;
+  ghost.setAttribute("aria-hidden", "true");
+  Object.assign(ghost.style, {
+    top: `${rect.top}px`, left: `${rect.left}px`, width: `${rect.width}px`, height: `${rect.height}px`,
+  });
+  document.body.append(ghost);
+  // le pagine scorrevoli (pannelli, carosello voti, filtri) restano dove l'utente le aveva lasciate
+  const from = el.querySelectorAll("*"), to = ghost.querySelectorAll("*");
+  from.forEach((node, i) => {
+    if (node.scrollLeft || node.scrollTop) {
+      to[i].scrollLeft = node.scrollLeft;
+      to[i].scrollTop = node.scrollTop;
+    }
+  });
+  return ghost;
+}
+
+function playViewChange(ghost, incoming) {
+  for (const g of viewGhosts) g.remove();
+  viewGhosts.clear();
+  for (const v of document.querySelectorAll("main > section")) v.getAnimations().forEach((a) => a.cancel());
+  if (ghost) {
+    viewGhosts.add(ghost);
+    ghost.animate(
+      [{ opacity: 1, transform: "translateY(0)" }, { opacity: 0, transform: "translateY(28px)" }],
+      { duration: 170, easing: "cubic-bezier(.4, 0, 1, 1)", fill: "forwards" },
+    ).finished.then(() => { ghost.remove(); viewGhosts.delete(ghost); }, () => {});
+  }
+  // `top` e non `transform`: una trasformazione sposterebbe anche la barra fissa delle assenze
+  incoming.classList.add("view-entering");
+  incoming.animate(
+    [{ opacity: 0, top: "36px" }, { opacity: 1, top: "0px" }],
+    { duration: 300, delay: ghost ? 120 : 0, easing: "cubic-bezier(.2, .8, .2, 1)", fill: "backwards" },
+  ).finished.then(() => incoming.classList.remove("view-entering"), () => incoming.classList.remove("view-entering"));
+}
+
+const plainViews = new Set(["login", "setup"]);
+
 function show(view) {
+  const animate = currentView && currentView !== view && !plainViews.has(currentView) && !plainViews.has(view);
+  const ghost = animate ? createViewGhost($(`view-${currentView}`)) : null;
   document.body.classList.toggle("auth-flow", view === "login" || view === "setup");
   $("view-login").hidden = view !== "login";
   $("view-setup").hidden = view !== "setup";
@@ -610,6 +738,7 @@ function show(view) {
   syncMenuMode(view);
   $("status").textContent = "";
   currentView = view;
+  if (animate && !reducedMotion.matches) playViewChange(ghost, $(`view-${view}`));
   syncBackButton();
   Notifications.refreshBadge();
   if (!appHistoryInitialized) {
@@ -977,15 +1106,13 @@ $("feedback-form").addEventListener("submit", async (event) => {
 });
 $("menu-button").addEventListener("click", (e) => {
   const menu = $("app-menu");
-  menu.hidden = !menu.hidden;
-  $("menu-button").setAttribute("aria-expanded", String(!menu.hidden));
+  setFabOpen(menu.hidden || menu.classList.contains("closing"));
 });
 document.addEventListener("click", (e) => {
   if (sidebarQuery.matches) return;   // la sidebar resta sempre aperta
   const menu = $("app-menu");
-  if (!menu.hidden && !menu.contains(e.target) && !e.target.closest(".menu-button")) {
-    menu.hidden = true;
-    $("menu-button").setAttribute("aria-expanded", "false");
+  if (!menu.hidden && !menu.classList.contains("closing") && !menu.contains(e.target) && !e.target.closest(".menu-button")) {
+    setFabOpen(false);
   }
 });
 const SIDEBAR_KEY = "bv-sidebar-collapsed";
@@ -998,11 +1125,26 @@ function setSidebarCollapsed(collapsed, save = true) {
   toggle.title = label;
   if (save) {
     try { localStorage.setItem(SIDEBAR_KEY, collapsed ? "1" : "0"); } catch { /* archivio non disponibile */ }
-    window.dispatchEvent(new Event("resize"));   // cambia la larghezza utile delle viste
+    pulseResize(340);   // la larghezza utile delle viste cambia durante l'animazione
   }
 }
+
+// Durante l'animazione della sidebar le viste a scorrimento (home, voti, calendario)
+// vengono avvisate a ogni fotogramma, così restano agganciate alla pagina giusta
+function pulseResize(ms) {
+  const end = performance.now() + ms;
+  const tick = () => {
+    window.dispatchEvent(new Event("resize"));
+    if (performance.now() < end) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
 try { setSidebarCollapsed(localStorage.getItem(SIDEBAR_KEY) === "1", false); } catch { /* archivio non disponibile */ }
+let sidebarAnimTimer = 0;
 $("menu-collapse").addEventListener("click", () => {
+  clearTimeout(sidebarAnimTimer);
+  document.body.classList.add("sidebar-animate");   // la transizione vale solo per il clic, non per il primo disegno
+  sidebarAnimTimer = setTimeout(() => document.body.classList.remove("sidebar-animate"), 420);
   setSidebarCollapsed(!document.body.classList.contains("sidebar-collapsed"));
 });
 $("menu-home").addEventListener("click", () => showHome());

@@ -1046,10 +1046,23 @@ button.primary { padding: 11px 22px; font: inherit; font-size: 1rem; color: var(
 .menu-item:focus-visible .menu-icon { outline: 2px solid var(--text); outline-offset: 2px; }
 .menu-item[aria-current="page"] .menu-icon { background: var(--red-hi); }
 @media (hover: hover) { .menu-item:hover .menu-icon { background: var(--red); } }
-@keyframes menu-pop { from { opacity: 0; transform: translateY(10px) scale(.92); } }
+@keyframes menu-pop { from { opacity: 0; transform: translateY(18px) scale(.8); } }
+@keyframes menu-out { to { opacity: 0; transform: translateY(18px) scale(.8); } }
 @media (prefers-reduced-motion: no-preference) {
-  .app-menu:not([hidden]) .menu-item { animation: menu-pop .18s ease-out both; }
+  body:not(.has-sidebar) .app-menu:not([hidden]):not(.closing) .menu-item {
+    animation: menu-pop .28s cubic-bezier(.3, 1.35, .5, 1) both; animation-delay: calc(var(--i, 0) * 32ms);
+  }
+  body:not(.has-sidebar) .app-menu.closing .menu-item {
+    animation: menu-out .17s ease-in both; animation-delay: calc(var(--o, 0) * 18ms);
+  }
+  .menu-icon { transition: background-color .2s ease, color .2s ease; }
+  .menu-button svg path { transition: transform .28s cubic-bezier(.3, 1.3, .5, 1), opacity .15s ease; }
+  .menu-button:active { transform: scale(.93); }
 }
+.menu-button svg path { transform-box: fill-box; transform-origin: center; }
+.menu-button.is-open .bar-top { transform: translateY(6px) rotate(45deg); }
+.menu-button.is-open .bar-mid { opacity: 0; transform: scaleX(.2); }
+.menu-button.is-open .bar-bot { transform: translateY(-6px) rotate(-45deg); }
 
 .feedback-dialog {
   width: min(440px, calc(100% - 32px)); padding: 24px;
@@ -2437,7 +2450,7 @@ body.auth-flow > main {
 }
 
 /* Tablet (iPad): pagina più larga, menu laterale retraibile in orizzontale, schede centrate */
-.menu-collapse { display: none; }
+.menu-collapse, .menu-drop { display: none; }
 
 @media (min-width: 744px) {
   :root { --page-w: 720px; }
@@ -2490,10 +2503,12 @@ body.auth-flow > main {
 }
 
 /* iPad in orizzontale: sidebar fissa sotto la title bar, retraibile a sole icone */
+@property --sb-w { syntax: "<length>"; inherits: true; initial-value: 212px; }
 @media (min-width: 1024px) and (orientation: landscape) {
   .top { padding-inline: 28px; }
   body.has-sidebar { --sb-w: 212px; }
-  body.has-sidebar.sidebar-collapsed { --sb-w: 68px; }
+  body.has-sidebar.sidebar-collapsed { --sb-w: 64px; }
+  body.sidebar-animate { transition: --sb-w .3s cubic-bezier(.3, .9, .3, 1); }
   body.has-sidebar > main {
     max-width: 1200px;
     margin: 0 auto 0 calc(max(16px, env(safe-area-inset-left, 0px)) + var(--sb-w) + 8px);
@@ -2506,17 +2521,25 @@ body.auth-flow > main {
     border: 1px solid var(--line); border-radius: 22px; background: var(--card);
   }
   body.has-sidebar .menu-item { flex-direction: row-reverse; justify-content: flex-end; gap: 10px; width: 100%; padding: 3px; border-radius: 999px; }
-  body.has-sidebar .menu-label { padding: 0; background: none; font-size: .95rem; white-space: nowrap; }
+  body.has-sidebar .menu-label {
+    max-width: 150px; padding: 0; overflow: hidden; background: none; font-size: .95rem; white-space: nowrap;
+    transition: max-width .3s cubic-bezier(.3, .9, .3, 1), opacity .18s ease;
+  }
   body.has-sidebar .menu-icon { flex-basis: 40px; width: 40px; height: 40px; color: var(--soft); background: var(--surface-2); box-shadow: none; }
   body.has-sidebar .menu-icon svg { width: 20px; height: 20px; }
-  body.has-sidebar .menu-item[aria-current="page"] .menu-icon { color: #fff; background: var(--red); }
+  body.has-sidebar .menu-item[aria-current="page"] .menu-icon { color: #fff; background: transparent; }
   body.has-sidebar .menu-item[aria-current="page"] .menu-label { font-weight: 600; }
   body.has-sidebar .menu-collapse { display: flex; margin-bottom: 4px; color: var(--muted); }
   body.has-sidebar .menu-collapse .menu-icon { background: transparent; }
   body.has-sidebar .menu-collapse svg { transition: transform .2s ease; }
   body.has-sidebar.sidebar-collapsed .menu-collapse svg { transform: rotate(180deg); }
-  body.has-sidebar.sidebar-collapsed .menu-label { display: none; }
-  body.has-sidebar.sidebar-collapsed .menu-item { justify-content: center; }
+  body.has-sidebar.sidebar-collapsed .menu-label { max-width: 0; opacity: 0; }
+  /* cerchio della voce attiva: si sposta con un'animazione a goccia (vedi placeMenuDrop in app.js) */
+  .menu-drop {
+    display: block; position: absolute; top: 0; left: 0; z-index: 1; width: 40px; height: 40px; border-radius: 50%;
+    background: var(--red); box-shadow: 0 8px 20px -8px rgb(var(--red-rgb) / .7); pointer-events: none;
+  }
+  body.has-sidebar .menu-icon svg { position: relative; z-index: 2; }   /* l'icona resta sopra la goccia */
   @media (hover: hover) { body.has-sidebar .menu-item:hover { background: var(--line); } }
   body.has-sidebar #view-home #panels, body.has-sidebar #view-home #evlist {
     height: max(420px, calc(100dvh - var(--header-h, 96px) - 120px));
@@ -2534,3 +2557,7 @@ body.auth-flow > main {
   #subjects-body:has(> .subject-detail-hero) > .subject-timeline-heading { grid-column: 2; grid-row: 2; }
   #subjects-body:has(> .subject-detail-hero) > .subject-timeline { grid-column: 2; grid-row: 3; }
 }
+
+/* Cambio schermata */
+.view-ghost { position: fixed; z-index: 4; margin: 0; overflow: hidden; pointer-events: none; }
+.view-entering { position: relative; }
