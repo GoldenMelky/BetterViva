@@ -43,7 +43,7 @@
 - [ ] ban feedback, filtro profanità.
 
 ## New features
-- [ ] Ui tablet
+- [x] Ui tablet
 - [x] invito di scaricare l'app se si apre dal web
 - [ ] reset password
 - [ ] numero aula

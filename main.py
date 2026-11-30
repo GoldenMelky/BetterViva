@@ -248,15 +248,15 @@ def check_rate(ip: str, limit: int = 10, window: int = 600) -> None:
     attempts[ip] = recent
 
 
-def check_feedback_rate(ip: str, limit: int = 3, window: int = 600) -> None:
-    """Limita a tre invii di feedback ogni dieci minuti per indirizzo IP."""
+def check_feedback(username: str, limit: int = 3, window: int = 600) -> None:
+    """Limita a tre invii di feedback ogni dieci minuti per nome utente."""
     now = time.time()
     with feedback_attempts_lock:
-        recent = [t for t in feedback_attempts.get(ip, []) if now - t < window]
+        recent = [t for t in feedback_attempts.get(username, []) if now - t < window]
         if len(recent) >= limit:
             raise HTTPException(429, "Hai inviato troppi feedback. Riprova tra qualche minuto.")
         recent.append(now)
-        feedback_attempts[ip] = recent
+        feedback_attempts[username] = recent
 
 
 def parse_expiry(value: str | None) -> float:
@@ -1035,7 +1035,7 @@ def send_feedback(body: FeedbackIn, request: Request):
         raise HTTPException(422, "Il feedback non può essere vuoto.")
 
     s = current_session(request)
-    check_feedback_rate(client_ip(request))
+    check_feedback(s["username"])
 
     try:
         telegram_response = requests.post(

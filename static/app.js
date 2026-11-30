@@ -523,6 +523,35 @@ $("logo-button").addEventListener("click", () => {
 const avatarViews = new Set(["home", "grades", "subjects", "absences", "noticeboard", "notes", "setup", "settings","debug"]);
 const menuViews = new Set(["home", "grades", "subjects", "absences", "noticeboard", "notes", "settings", "debug"]);
 
+// Menu: su schermi stretti è il pulsante flottante con le voci a icone; su tablet in orizzontale
+// (iPad) diventa una sidebar fissa e retraibile sotto la title bar
+const sidebarQuery = window.matchMedia("(min-width: 1024px) and (orientation: landscape)");
+
+function syncMenuMode(view = currentView) {
+  const sidebar = sidebarQuery.matches && menuViews.has(view);
+  document.body.classList.toggle("has-sidebar", sidebar);
+  $("menu-button").hidden = sidebarQuery.matches || !menuViews.has(view);
+  $("menu-button").setAttribute("aria-expanded", "false");
+  $("app-menu").hidden = !sidebar;
+  for (const item of $("app-menu").querySelectorAll(".menu-item")) {
+    if (item.id === `menu-${view}`) item.setAttribute("aria-current", "page");
+    else item.removeAttribute("aria-current");
+  }
+}
+
+sidebarQuery.addEventListener("change", () => {
+  syncMenuMode();
+  window.dispatchEvent(new Event("resize"));   // le viste a scorrimento (home, voti, calendario) ricalcolano le posizioni
+});
+
+// altezza della title bar: la sidebar parte subito sotto
+const topBar = document.querySelector(".top");
+if (window.ResizeObserver) {
+  new ResizeObserver(() => {
+    document.documentElement.style.setProperty("--header-h", `${topBar.offsetHeight}px`);
+  }).observe(topBar);
+}
+
 function profileInitials(name) {
   const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
   if (!parts.length) return "?";
@@ -578,9 +607,7 @@ function show(view) {
   $("feedback-button").hidden = !avatarViews.has(view);
   $("notifications-button").hidden = !avatarViews.has(view);
   $("menu-debug").hidden = !debugMode;
-  $("menu-button").hidden = !menuViews.has(view);
-  $("app-menu").hidden = true;
-  $("menu-button").setAttribute("aria-expanded", "false");
+  syncMenuMode(view);
   $("status").textContent = "";
   currentView = view;
   syncBackButton();
@@ -954,11 +981,29 @@ $("menu-button").addEventListener("click", (e) => {
   $("menu-button").setAttribute("aria-expanded", String(!menu.hidden));
 });
 document.addEventListener("click", (e) => {
+  if (sidebarQuery.matches) return;   // la sidebar resta sempre aperta
   const menu = $("app-menu");
   if (!menu.hidden && !menu.contains(e.target) && !e.target.closest(".menu-button")) {
     menu.hidden = true;
     $("menu-button").setAttribute("aria-expanded", "false");
   }
+});
+const SIDEBAR_KEY = "bv-sidebar-collapsed";
+function setSidebarCollapsed(collapsed, save = true) {
+  document.body.classList.toggle("sidebar-collapsed", collapsed);
+  const toggle = $("menu-collapse");
+  const label = collapsed ? "Espandi menu" : "Riduci menu";
+  toggle.setAttribute("aria-expanded", String(!collapsed));
+  toggle.setAttribute("aria-label", label);
+  toggle.title = label;
+  if (save) {
+    try { localStorage.setItem(SIDEBAR_KEY, collapsed ? "1" : "0"); } catch { /* archivio non disponibile */ }
+    window.dispatchEvent(new Event("resize"));   // cambia la larghezza utile delle viste
+  }
+}
+try { setSidebarCollapsed(localStorage.getItem(SIDEBAR_KEY) === "1", false); } catch { /* archivio non disponibile */ }
+$("menu-collapse").addEventListener("click", () => {
+  setSidebarCollapsed(!document.body.classList.contains("sidebar-collapsed"));
 });
 $("menu-home").addEventListener("click", () => showHome());
 $("menu-grades").addEventListener("click", () => {
