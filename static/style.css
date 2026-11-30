@@ -1951,23 +1951,14 @@ body.auth-flow > main {
   font-weight: 700;
 }
 .setup-hour-select { position: relative; flex: 1; min-width: 0; }
-#view-setup .setup-select {
-  width: 100%;
-  min-height: 42px;
-  padding: 7px 34px 7px 12px;
-  appearance: none;
-  border: 0;
-  border-radius: 12px;
-  color: var(--auth-text);
-  background: transparent;
-  font: inherit;
-  font-size: 15px;
-  font-weight: 700;
-  cursor: pointer;
+#view-setup .setup-pick {
+  display: flex; width: 100%; min-height: 42px; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 7px 8px 7px 12px; border: 0; border-radius: 12px; color: var(--auth-text); background: transparent;
+  font: inherit; font-size: 15px; font-weight: 700; text-align: left; cursor: pointer;
 }
-#view-setup .setup-select:focus-visible { outline: 2px solid var(--auth-red); }
-#view-setup .setup-select option, #view-setup .setup-select optgroup { color: #fff; background: var(--auth-surface); }
-.setup-hour-select > svg { position: absolute; top: 50%; right: 5px; width: 18px; height: 18px; transform: translateY(-50%); color: var(--auth-muted); pointer-events: none; }
+#view-setup .setup-pick:focus-visible { outline: 2px solid var(--auth-red); }
+.setup-pick-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.setup-pick > svg { flex: 0 0 auto; width: 18px; height: 18px; color: var(--auth-muted); }
 .setup-hour-warning { flex: 0 0 auto; color: #f3b95f; font-size: 11px; font-weight: 700; }
 .setup-copy { display: flex; gap: 8px; margin-top: 10px; }
 #view-setup .setup-copy select {
@@ -2561,3 +2552,49 @@ body.auth-flow > main {
 /* Cambio schermata */
 .view-ghost { position: fixed; z-index: 4; margin: 0; overflow: hidden; pointer-events: none; }
 .view-entering { position: relative; }
+
+/* Selettore ore del setup (al posto della select di sistema) */
+.setup-picker-backdrop {
+  position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center;
+  background: rgba(0, 0, 0, .5); animation: setup-picker-fade .15s ease-out;
+}
+.setup-picker {
+  display: flex; width: 100%; max-width: 520px; max-height: min(78dvh, 640px); flex-direction: column;
+  padding-bottom: env(safe-area-inset-bottom, 0px); border: 1px solid var(--auth-line); border-bottom: 0;
+  border-radius: 24px 24px 0 0; color: var(--auth-text); background: var(--auth-surface);
+  animation: setup-picker-rise .2s ease-out;
+}
+.setup-picker-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 16px 18px 10px; font-size: 16px; }
+.setup-picker-list { display: flex; flex-direction: column; gap: 6px; padding: 4px 12px 14px; overflow-y: auto; overscroll-behavior: contain; }
+.setup-picker-title { margin: 10px 6px 2px; color: var(--auth-muted); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.setup-pick-option {
+  --subject-color: #6ea8ff;
+  display: flex; min-height: 46px; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid transparent;
+  border-radius: 14px; color: var(--auth-text); background: transparent; font: inherit; font-size: 15px; font-weight: 600;
+  text-align: left; cursor: pointer;
+}
+.setup-pick-option:focus-visible { outline: 2px solid var(--auth-red); }
+.setup-pick-dot { flex: 0 0 auto; width: 10px; height: 10px; border-radius: 50%; background: var(--subject-color); }
+.setup-pick-option.is-none .setup-pick-dot { background: var(--auth-dim); }
+.setup-pick-option.is-none { color: var(--auth-muted); }
+.setup-pick-name { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.setup-pick-option > svg { flex: 0 0 auto; width: 18px; height: 18px; color: var(--auth-red-hi); }
+/* le più probabili: riga colorata, bordo e badge */
+.setup-pick-option.is-probable {
+  border-color: color-mix(in srgb, var(--subject-color) 45%, transparent);
+  background: color-mix(in srgb, var(--subject-color) 16%, var(--auth-surface-2));
+  font-weight: 700;
+}
+.setup-pick-badge {
+  flex: 0 0 auto; padding: 2px 8px; border-radius: 999px; color: var(--subject-color);
+  background: color-mix(in srgb, var(--subject-color) 20%, transparent); font-size: 11px; font-weight: 700;
+}
+.setup-pick-option.is-current { border-color: var(--auth-red); }
+@media (hover: hover) { .setup-pick-option:hover { background: var(--auth-surface-2); } .setup-pick-option.is-probable:hover { background: color-mix(in srgb, var(--subject-color) 24%, var(--auth-surface-2)); } }
+@media (min-width: 700px) {
+  .setup-picker-backdrop { align-items: center; padding: 24px; }
+  .setup-picker { border-bottom: 1px solid var(--auth-line); border-radius: 24px; }
+}
+@keyframes setup-picker-fade { from { opacity: 0; } }
+@keyframes setup-picker-rise { from { opacity: 0; transform: translateY(24px); } }
+@media (prefers-reduced-motion: reduce) { .setup-picker-backdrop, .setup-picker { animation: none; } }

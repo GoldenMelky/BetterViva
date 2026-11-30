@@ -49,7 +49,7 @@
 - [ ] numero aula
 - [ ] trasformarlo in react
 - [ ] feedback aptico
-- [ ] animazioni
+- [x] animazioni
 - [ ] guida dell'app quando ti iscrivi
 - [x] aggiornamenti per nuove funzioni
 - [x] TEMI

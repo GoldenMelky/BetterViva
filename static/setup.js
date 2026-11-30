@@ -583,26 +583,88 @@ const Setup = (() => {
     }).join("");
   }
 
-  function optionsFor(wd, h) {
+  // Scelte possibili per un'ora: {probable, rest} con elementi {value, text, color}
+  function choicesFor(wd, h) {
     const cell = data.cells.find((c) => c.weekday === wd && c.hpos === h);
     const cand = cell ? cell.candidates : [];
-    const byId = new Map(subjects.map((s) => [s.id, s]));
-    const entries = (s) => [[String(s.id), nameOf(s)]].concat(config[s.id].lab ? [[`${s.id}:lab`, labName(s)]] : []);
-    const add = (parent, list) => list.forEach((s) => entries(s).forEach(([v, t]) => {
-      const o = new Option(t, v); o.dataset.base = t; parent.append(o);
-    }));
-
-    const sel = el("select");
-    const none = new Option("Nessuna lezione", NONE); none.dataset.base = "Nessuna lezione"; sel.append(none);
-    const probable = cand.map((id) => byId.get(id)).filter(Boolean);
+    const entries = (s) => [{ value: String(s.id), text: nameOf(s), color: config[s.id].color }]
+      .concat(config[s.id].lab ? [{ value: `${s.id}:lab`, text: labName(s), color: config[s.id].color }] : []);
+    const probable = subjects.filter((s) => cand.includes(s.id));
+    // l'ordine delle probabili è quello dei candidati del server (dalla più alla meno probabile)
+    probable.sort((a, b) => cand.indexOf(a.id) - cand.indexOf(b.id));
     const rest = subjects.filter((s) => !cand.includes(s.id));
+    return { probable: probable.flatMap(entries), rest: rest.flatMap(entries) };
+  }
+
+  function labelFor(value) {
+    if (value === NONE) return "Nessuna lezione";
+    const lab = value.endsWith(":lab");
+    const subject = subjects.find((s) => s.id === Number(lab ? value.slice(0, -4) : value));
+    return subject ? (lab ? labName(subject) : nameOf(subject)) : "Nessuna lezione";
+  }
+
+  // Selettore custom (al posto della <select> di sistema): le materie più probabili sono in evidenza.
+  // Scegliere una voce, anche quella già selezionata, conferma l'ora e toglie "Da verificare".
+  function openPicker(wd, h, current, onPick, onCancel) {
+    const { probable, rest } = choicesFor(wd, h);
+    const key = cellKey(wd, h);
+    const backdrop = el("div", "setup-picker-backdrop");
+    const panel = el("div", "setup-picker");
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-modal", "true");
+    panel.setAttribute("aria-label", `${DAYS[wd]}, ${h}ª ora`);
+    const head = el("div", "setup-picker-head");
+    head.append(el("b", null, `${DAYS[wd]} · ${h}ª ora`));
+    if (flagged.has(key)) head.append(el("span", "setup-hour-warning", "Da verificare"));
+    const list = el("div", "setup-picker-list");
+    let closed = false;
+
+    const close = (cancelled) => {
+      if (closed) return;
+      closed = true;
+      document.removeEventListener("keydown", onKey, true);
+      backdrop.remove();
+      if (cancelled) onCancel();
+    };
+    const onKey = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(true); } };
+    document.addEventListener("keydown", onKey, true);
+
+    const option = (value, text, color, isProbable) => {
+      const chosen = value === current;
+      const b = button("setup-pick-option", null, () => { close(false); onPick(value); },
+        el("span", "setup-pick-dot"), el("span", "setup-pick-name", text));
+      b.style.setProperty("--subject-color", subjectColor(color));
+      b.classList.toggle("is-probable", isProbable);
+      b.classList.toggle("is-current", chosen);
+      b.setAttribute("role", "option");
+      b.setAttribute("aria-selected", String(chosen));
+      if (isProbable) b.append(el("span", "setup-pick-badge", "Probabile"));
+      if (chosen) b.append(icon("check"));
+      return b;
+    };
+    const section = (title) => list.append(el("p", "setup-picker-title", title));
+
+    const none = option(NONE, "Nessuna lezione", "", false);
+    none.classList.add("is-none");
+    list.append(none);
     if (probable.length) {
-      const g = el("optgroup"); g.label = "Più probabili"; add(g, probable); sel.append(g);
-      const g2 = el("optgroup"); g2.label = "Tutte le materie"; add(g2, rest); sel.append(g2);
-    } else {
-      add(sel, rest);
+      section("Più probabili");
+      probable.forEach((c) => list.append(option(c.value, c.text, c.color, true)));
     }
-    return sel;
+    if (rest.length) {
+      if (probable.length) section("Tutte le materie");
+      rest.forEach((c) => list.append(option(c.value, c.text, c.color, false)));
+    }
+    list.setAttribute("role", "listbox");
+
+    panel.append(head, list);
+    backdrop.append(panel);
+    backdrop.addEventListener("click", (e) => { if (e.target === backdrop) close(true); });
+    $("view-setup").append(backdrop);
+    // focus sulla voce selezionata (o sulla prima probabile) e la porta in vista se la lista è lunga
+    const focusTarget = list.querySelector(".is-current") || list.querySelector(".is-probable") || none;
+    focusTarget.focus({ preventScroll: true });
+    focusTarget.scrollIntoView({ block: "nearest" });
   }
 
   // Una scelta non più valida (es. tolto il laboratorio al passo 1) torna alla materia semplice
@@ -688,26 +750,18 @@ const Setup = (() => {
       row.append(el("span", "setup-hour-number", `${h}°`));
 
       const wrap = el("div", "setup-hour-select");
-      const select = optionsFor(wd, h);
-      select.className = "setup-select";
-      select.value = value;
-      if (select.value !== value) {
-        select.value = NONE;
-        picks[key] = NONE;
-      }
-      const mark = () => {
-        [...select.options].forEach((option) => { option.textContent = option.dataset.base; });
-        if (flagged.has(key) && select.selectedOptions[0]) select.selectedOptions[0].textContent += " · da verificare";
-      };
-      mark();
-      select.setAttribute("aria-label", `${DAYS[wd]}, ${h}ª ora`);
-      select.addEventListener("change", () => {
-        picks[key] = select.value;
-        flagged.delete(key);
-        dirty = true;
-        render();
-      });
-      wrap.append(select, icon("down"));
+      const trigger = button("setup-pick", `${DAYS[wd]}, ${h}ª ora: ${labelFor(value)}`, () => {
+        openPicker(wd, h, value, (picked) => {
+          picks[key] = picked;
+          flagged.delete(key);
+          dirty = true;
+          const y = window.scrollY;
+          render();
+          window.scrollTo(0, y);
+        }, () => trigger.focus({ preventScroll: true }));
+      }, el("span", "setup-pick-label", labelFor(value)), icon("down"));
+      trigger.setAttribute("aria-haspopup", "dialog");
+      wrap.append(trigger);
       row.append(wrap);
       if (flagged.has(key)) row.append(el("span", "setup-hour-warning", "Da verificare"));
       list.append(row);
