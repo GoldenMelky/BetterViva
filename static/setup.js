@@ -30,6 +30,9 @@ const Setup = (() => {
   let config = {};                       // id -> {name, lab, color}
   let picks = {};                        // "wd-h" -> "" | "<id>" | "<id>:lab"
   let flagged = new Set();               // celle incerte (status != ok): mostrate con "?"
+  let roomsEnabled = false;              // la classe cambia aula a ogni ora
+  let rooms = {};                        // "wd-h" -> aula ("108", "Lab info 4")
+  const ROOM_MAX = 40, ROOM_SUGGESTIONS = 8;
   let step = 1;
   let selectedDay = 1;
   let dayCounts = {};
@@ -78,6 +81,7 @@ const Setup = (() => {
   const cellKey = (wd, h) => `${wd}-${h}`;
   const nameOf = (s) => (config[s.id].name || "").trim() || s.short || s.name;
   const labName = (s) => `Lab ${nameOf(s).toLowerCase()}`;
+  const cleanRoom = (value) => (value || "").replace(/\s+/g, " ").trim();
   const subjectColor = (value) => {
     if (!value) return "#6ea8ff";
     if (HEX_RE.test(value)) return value;
@@ -142,6 +146,7 @@ const Setup = (() => {
   }
 
   function applySavedConfiguration(saved) {
+    roomsEnabled = !!saved.rooms_enabled;
     const savedSubjects = saved.subjects || {};
     subjects.forEach((s) => {
       const current = savedSubjects[String(s.id)] || {};
@@ -162,10 +167,16 @@ const Setup = (() => {
       const h = i + 1, k = cellKey(wd, h);
       const cell = proposed.get(k) || { weekday: wd, hpos: h, candidates: [], status: "empty" };
       const current = savedCells.get(k);
-      return { ...cell, subject_id: current?.subject_id ?? null, subject: current?.subject ?? null, lab: !!current?.lab };
+      return { ...cell, subject_id: current?.subject_id ?? null, subject: current?.subject ?? null, lab: !!current?.lab,
+        room: current?.room || "" };
     }));
     picks = {};
-    data.cells.forEach((c) => { picks[cellKey(c.weekday, c.hpos)] = c.subject_id == null ? NONE : `${c.subject_id}${c.lab ? ":lab" : ""}`; });
+    rooms = {};
+    data.cells.forEach((c) => {
+      const k = cellKey(c.weekday, c.hpos);
+      picks[k] = c.subject_id == null ? NONE : `${c.subject_id}${c.lab ? ":lab" : ""}`;
+      if (c.room) rooms[k] = c.room;
+    });
     flagged = new Set();
   }
 
@@ -197,6 +208,8 @@ const Setup = (() => {
       config[s.id] = { name: s.short || s.name, lab: !!s.lab, color: COLORS[index % COLORS.length][0] };
     });
     picks = {};
+    rooms = {};
+    roomsEnabled = false;
     flagged = new Set();
     data.cells.forEach((c) => {
       const k = cellKey(c.weekday, c.hpos);
@@ -676,9 +689,87 @@ const Setup = (() => {
     return value;
   }
 
+  // Aule già inserite (senza duplicati, ignorando maiuscole), dalla più usata; `skipKey` esclude l'ora che si sta scrivendo
+  function knownRooms(skipKey) {
+    const seen = new Map();
+    Object.entries(rooms).forEach(([key, value]) => {
+      const text = cleanRoom(value);
+      if (key === skipKey || !text) return;
+      const entry = seen.get(text.toLowerCase()) || { text, count: 0 };
+      entry.count++;
+      seen.set(text.toLowerCase(), entry);
+    });
+    return [...seen.values()]
+      .sort((a, b) => b.count - a.count || a.text.localeCompare(b.text, "it", { numeric: true }))
+      .map((entry) => entry.text);
+  }
+
+  // Campo aula di un'ora: mentre è a fuoco mostra come suggerimenti le aule già inserite (filtrate per quello che scrivi)
+  function roomField(key, label) {
+    const box = el("div", "setup-room");
+    const input = el("input", "setup-room-input");
+    input.type = "text";
+    input.maxLength = ROOM_MAX;
+    input.value = rooms[key] || "";
+    input.placeholder = "Aula (es. 108, Lab info 4)";
+    input.autocomplete = "off";
+    input.spellcheck = false;
+    input.enterKeyHint = "done";
+    input.setAttribute("aria-label", `Aula: ${label}`);
+    const chips = el("div", "setup-room-chips");
+    chips.hidden = true;
+    chips.setAttribute("aria-label", "Aule già inserite");
+
+    const refresh = () => {
+      const typed = cleanRoom(input.value).toLowerCase();
+      const matches = knownRooms(key)
+        .filter((text) => text.toLowerCase() !== typed && text.toLowerCase().includes(typed))
+        .slice(0, ROOM_SUGGESTIONS);
+      chips.replaceChildren(...matches.map((text) => {
+        const chip = button("setup-room-chip", `Usa l'aula ${text}`, () => {
+          input.value = text;
+          rooms[key] = text;
+          dirty = true;
+          input.blur();
+        }, el("span", null, text));
+        chip.addEventListener("mousedown", (e) => e.preventDefault());   // tiene la tastiera aperta finché non si tocca
+        return chip;
+      }));
+      chips.hidden = !matches.length || document.activeElement !== input;
+    };
+    input.addEventListener("focus", () => {
+      refresh();
+      requestAnimationFrame(() => box.scrollIntoView({ block: "center", behavior: "smooth" }));
+    });
+    input.addEventListener("input", () => { rooms[key] = input.value; dirty = true; refresh(); });
+    input.addEventListener("blur", () => { chips.hidden = true; });
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); input.blur(); } });
+    box.append(input, chips);
+    return box;
+  }
+
+  function roomsToggle() {
+    const card = el("div", "setup-rooms-card");
+    const copy = el("div", "setup-rooms-copy");
+    copy.append(el("b", null, "Cambi aula a ogni ora?"),
+      el("p", null, "Se la tua classe si sposta, potrai indicare l'aula di ogni ora e la vedrai nell'orario."));
+    const toggle = button("lab-switch", "Cambio aula a ogni ora", () => {
+      roomsEnabled = !roomsEnabled;
+      dirty = true;
+      const y = window.scrollY;
+      render();
+      window.scrollTo(0, y);
+    }, el("span", "lab-track"));
+    toggle.setAttribute("role", "switch");
+    toggle.setAttribute("aria-checked", String(roomsEnabled));
+    card.append(copy, toggle);
+    return card;
+  }
+
   function renderDay(root) {
     const wd = selectedDay;
     const count = dayCounts[wd] || 0;
+    root.append(roomsToggle());
     const uncertain = [...flagged].filter((key) => {
       const [day, hour] = key.split("-").map(Number);
       return hour <= (dayCounts[day] || 0);
@@ -718,6 +809,7 @@ const Setup = (() => {
       if (!dayCounts[wd]) return;
       const key = cellKey(wd, dayCounts[wd]);
       picks[key] = NONE;
+      delete rooms[key];
       flagged.delete(key);
       dayCounts[wd]--;
       dirty = true;
@@ -753,6 +845,7 @@ const Setup = (() => {
       const trigger = button("setup-pick", `${DAYS[wd]}, ${h}ª ora: ${labelFor(value)}`, () => {
         openPicker(wd, h, value, (picked) => {
           picks[key] = picked;
+          if (picked === NONE) delete rooms[key];
           flagged.delete(key);
           dirty = true;
           const y = window.scrollY;
@@ -764,6 +857,10 @@ const Setup = (() => {
       wrap.append(trigger);
       row.append(wrap);
       if (flagged.has(key)) row.append(el("span", "setup-hour-warning", "Da verificare"));
+      if (roomsEnabled && subject) {
+        row.classList.add("has-room");
+        row.append(roomField(key, `${DAYS[wd]}, ${h}ª ora`));
+      }
       list.append(row);
     }
     if (!count) list.append(el("p", "setup-empty", "Nessuna lezione. Aggiungi le ore con il pulsante +."));
@@ -832,7 +929,7 @@ const Setup = (() => {
       }
     }
 
-    const body = { subjects: {}, cells: [] };
+    const body = { subjects: {}, cells: [], rooms_enabled: roomsEnabled };
     subjects.forEach((s) => {
       const name = (config[s.id].name || "").trim();
       body.subjects[s.id] = {
@@ -846,7 +943,8 @@ const Setup = (() => {
         const v = sanitize(picks[cellKey(wd, h)] ?? NONE);
         const lab = v.endsWith(":lab");
         const id = v === NONE ? null : Number(lab ? v.slice(0, -4) : v);
-        body.cells.push({ weekday: wd, hpos: h, subject_id: id, lab });
+        // le aule inserite restano salvate anche se l'opzione è spenta (si possono riattivare dopo)
+        body.cells.push({ weekday: wd, hpos: h, subject_id: id, lab, room: id == null ? null : cleanRoom(rooms[cellKey(wd, h)]) || null });
       }
     }
     try {

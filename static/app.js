@@ -342,6 +342,7 @@ function cachePathsAffectedByMutation(path) {
   if (path === "/api/settings/grade-average-mode") return ["/api/me", "/api/grades"];
   if (path === "/api/settings/color-prompt-dismissed") return ["/api/me"];
   if (path === "/api/settings/theme") return ["/api/me"];
+  if (path === "/api/settings/rooms") return ["/api/me", "/api/timetable"];
   return [];
 }
 

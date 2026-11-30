@@ -2598,3 +2598,45 @@ body.auth-flow > main {
 @keyframes setup-picker-fade { from { opacity: 0; } }
 @keyframes setup-picker-rise { from { opacity: 0; transform: translateY(24px); } }
 @media (prefers-reduced-motion: reduce) { .setup-picker-backdrop, .setup-picker { animation: none; } }
+
+/* Aule (cambio aula a ogni ora) */
+.event-room {
+  flex: 0 1 auto; min-width: 0; max-width: 45%; overflow: hidden; padding: 2px 8px; border-radius: 999px;
+  border: 1px solid var(--event-accent, var(--line)); color: var(--event-text, var(--soft));
+  background: color-mix(in srgb, var(--event-accent, var(--muted)) 18%, transparent);
+  font-size: .7rem; font-weight: 600; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap;
+}
+.setup-rooms-card {
+  display: flex; align-items: center; gap: 14px; margin-bottom: 16px; padding: 12px 14px;
+  border: 1px solid var(--auth-line); border-radius: 18px; background: var(--auth-surface);
+}
+.setup-rooms-copy { min-width: 0; flex: 1; }
+.setup-rooms-copy b { color: var(--auth-text); font-size: 14px; }
+.setup-rooms-copy p { margin: 3px 0 0; color: var(--auth-muted); font-size: 12px; line-height: 1.35; }
+.setup-rooms-card .lab-switch { --subject-color: var(--auth-red); }
+.setup-hour.has-room { flex-wrap: wrap; row-gap: 6px; }
+.setup-room { flex: 1 0 100%; min-width: 0; padding-left: 52px; }
+.setup-room-input {
+  width: 100%; min-height: 40px; padding: 0 12px; border: 1px solid var(--auth-line); border-radius: 12px;
+  color: var(--auth-text); background: var(--auth-surface-2); font: inherit; font-size: 14px;
+}
+.setup-room-input:focus-visible { outline: 2px solid var(--auth-red); outline-offset: 1px; }
+.setup-room-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.setup-room-chips[hidden] { display: none; }
+.setup-room-chip {
+  max-width: 100%; min-height: 34px; padding: 0 12px; overflow: hidden; border: 1px solid var(--auth-line);
+  border-radius: 999px; color: var(--auth-text); background: var(--auth-surface-2); font: inherit; font-size: 13px;
+  font-weight: 600; text-overflow: ellipsis; white-space: nowrap; cursor: pointer;
+}
+@media (hover: hover) { .setup-room-chip:hover { border-color: var(--auth-red); } }
+.settings-switch-row { display: flex; align-items: center; gap: 14px; margin-top: 24px; }
+.settings-switch-copy { min-width: 0; flex: 1; }
+.settings-switch-label { margin: 0; color: var(--text); font-size: 1rem; }
+.settings-switch { flex: 0 0 auto; padding: 2px; border: 0; background: transparent; cursor: pointer; }
+.settings-switch:disabled { opacity: .5; cursor: default; }
+.settings-switch:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; border-radius: 14px; }
+.settings-switch-track { position: relative; display: block; width: 46px; height: 26px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface-2); }
+.settings-switch-track::after { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--muted); content: ""; transition: transform .2s ease; }
+.settings-switch[aria-checked="true"] .settings-switch-track { border-color: var(--red); background: var(--red); }
+.settings-switch[aria-checked="true"] .settings-switch-track::after { transform: translateX(20px); background: #fff; }
+@media (prefers-reduced-motion: reduce) { .settings-switch-track::after { transition: none; } }

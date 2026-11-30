@@ -79,14 +79,15 @@ const Home = (() => {
   };
   const view = () => views[mode];
 
-  /* ---- orario del giorno: [{hpos, id, name}] in ordine di ora ---- */
+  /* ---- orario del giorno: [{hpos, id, name, room}] in ordine di ora ---- */
   function lessonsOf(tt, d) {
     if (!tt) return [];
     const wd = (d.getDay() + 6) % 7;                       // 0 = lunedì, come nel backend
     return tt.cells
       .filter((c) => c.weekday === wd && c.subject_id != null)
       .sort((a, b) => a.hpos - b.hpos)
-      .map((c) => ({ hpos: c.hpos, id: c.subject_id, name: c.label || c.subject || "Lezione" }));
+      .map((c) => ({ hpos: c.hpos, id: c.subject_id, name: c.label || c.subject || "Lezione",
+        room: tt.rooms_enabled && typeof c.room === "string" ? c.room : "" }));
   }
 
   function line(tag, cls, text) { const el = document.createElement(tag); el.className = cls; el.textContent = text; return el; }
@@ -207,6 +208,7 @@ const Home = (() => {
       colorSubject(box, l.id, subjectConfig);
       const heading = line("h2", "", "");
       heading.append(line("span", "event-hour", `${l.hpos}°`), line("span", "event-subject", l.name));
+      if (l.room) heading.append(line("span", "event-room", l.room));
       box.append(heading);
       const matching = events.filter((e) => !used.has(e) && e.subject_id === l.id);
       makeClickable(box, matching.find((e) => e.text || isHomework(e)));

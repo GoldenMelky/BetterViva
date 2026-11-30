@@ -147,15 +147,21 @@ class CellIn(BaseModel):
     hpos: int = Field(ge=1, le=12)          # ora di lezione, da 1
     subject_id: int | None = None           # None = nessuna lezione
     lab: bool = False                       # questa ora è di laboratorio
+    room: str | None = Field(default=None, max_length=timetable.ROOM_MAX_LENGTH)  # aula di quest'ora
 
 
 class SetupIn(BaseModel):
     subjects: dict[int, SubjectIn] = Field(default_factory=dict, max_length=60)  # id materia -> config
     cells: list[CellIn] = Field(max_length=84)
+    rooms_enabled: bool | None = None       # None = lascia com'è (client vecchi)
 
 
 class SubjectsIn(BaseModel):
     subjects: dict[int, SubjectIn] = Field(default_factory=dict, max_length=60)
+
+
+class RoomsIn(BaseModel):
+    enabled: bool
 
 
 class GradeAverageModeIn(BaseModel):
@@ -395,6 +401,7 @@ def me(request: Request):
                 else grades.DEFAULT_AVERAGE_MODE
             ),
             "theme": stored_theme(options),
+            "rooms_enabled": bool(options.get("rooms_enabled")),
             "setup_needed": not state["timetables"][year],
             "color_setup_pending": not has_subject_colors
             and not options.get("color_settings_configured")
@@ -912,7 +919,9 @@ def get_timetable(request: Request):
     saved = db.get_timetable(s["studentId"], timetable.school_year(date.today()))
     if saved is None:
         raise HTTPException(404, "Orario non ancora configurato.")
-    saved["subjects"] = db.get_options(s["studentId"]).get("subject_config", {})
+    options = db.get_options(s["studentId"])
+    saved["subjects"] = options.get("subject_config", {})
+    saved["rooms_enabled"] = bool(options.get("rooms_enabled"))   # l'orario cambia aula a ogni ora
     # nome da mostrare per ogni materia (id -> nome)
     try:
         saved["names"] = {str(k): v for k, v in subject_names(s).items()}
@@ -954,14 +963,14 @@ def save_setup(body: SetupIn, request: Request):
     except ValueError as e:
         raise HTTPException(422, str(e))
     year = timetable.school_year(date.today())
+    patch = {"subject_config": config, "color_settings_configured": True}
+    if body.rooms_enabled is not None:
+        patch["rooms_enabled"] = body.rooms_enabled
     with me_state_lock:
-        db.save_setup(s["studentId"], year, {"version": 1, "cells": cells},
-                      {"subject_config": config, "color_settings_configured": True})
+        db.save_setup(s["studentId"], year, {"version": 1, "cells": cells}, patch)
         state = me_state_cache.get(s["studentId"])
         if state is not None:
-            state["options"] = {
-                **state["options"], "subject_config": config, "color_settings_configured": True,
-            }
+            state["options"] = {**state["options"], **patch}
             state["timetables"][year] = True
     s.pop("setup", None)
     s.pop("events", None)   # gli eventi dipendono dall'orario
@@ -1009,6 +1018,16 @@ def set_grade_average_mode(body: GradeAverageModeIn, request: Request):
         options = db.update_options(s["studentId"], {"grade_average_mode": body.mode})
         update_me_state(s["studentId"], options=options)
     return {"grade_average_mode": body.mode}
+
+
+@app.put("/api/settings/rooms")
+def set_rooms_enabled(body: RoomsIn, request: Request):
+    """Attiva o disattiva la visualizzazione dell'aula di ogni ora (le aule già inserite restano salvate)."""
+    s = current_session(request)
+    with me_state_lock:
+        options = db.update_options(s["studentId"], {"rooms_enabled": body.enabled})
+        update_me_state(s["studentId"], options=options)
+    return {"rooms_enabled": body.enabled}
 
 
 @app.put("/api/settings/theme")

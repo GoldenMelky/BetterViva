@@ -25,6 +25,11 @@ const Settings = (() => {
       : "all_grades";
     averageMode.dataset.saved = averageMode.value;
     averageMode.disabled = false;
+    const roomsSwitch = $("rooms-switch");
+    if (roomsSwitch) {
+      roomsSwitch.setAttribute("aria-checked", String(!!profile.rooms_enabled));
+      roomsSwitch.disabled = false;
+    }
   }
 
   function open(onBack) {
@@ -55,6 +60,47 @@ const Settings = (() => {
       show("setup");
       Setup.editTimetable(returnToSettings);
     });
+    const roomsRow = el("div", "settings-switch-row");
+    const roomsCopy = el("div", "settings-switch-copy");
+    const roomsHint = el("p", "settings-average-hint", "Mostra nell’orario l’aula di ogni ora. Le aule si inseriscono da «Configura l’orario».");
+    roomsHint.id = "rooms-hint";
+    roomsCopy.append(el("p", "settings-switch-label", "Cambio aula a ogni ora"), roomsHint);
+    const roomsSwitch = el("button", "settings-switch");
+    roomsSwitch.type = "button";
+    roomsSwitch.id = "rooms-switch";
+    roomsSwitch.disabled = true;
+    roomsSwitch.setAttribute("role", "switch");
+    roomsSwitch.setAttribute("aria-checked", "false");
+    roomsSwitch.setAttribute("aria-label", "Cambio aula a ogni ora");
+    roomsSwitch.setAttribute("aria-describedby", "rooms-hint");
+    roomsSwitch.append(el("span", "settings-switch-track"));
+    roomsSwitch.addEventListener("click", async () => {
+      const next = roomsSwitch.getAttribute("aria-checked") !== "true";
+      roomsSwitch.disabled = true;
+      try {
+        const res = await api("/api/settings/rooms", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ enabled: next }),
+        });
+        if (!res.ok) {
+          const body = await res.json().catch(() => ({}));
+          throw new Error(typeof body.detail === "string" ? body.detail : "Impossibile salvare l’impostazione. Riprova.");
+        }
+        roomsSwitch.setAttribute("aria-checked", String(next));
+        if (latestProfile) latestProfile = { ...latestProfile, rooms_enabled: next };
+        roomsHint.textContent = next
+          ? "Attivo. Inserisci le aule da «Configura l’orario»."
+          : "Disattivato. Le aule già inserite restano salvate.";
+      } catch (error) {
+        roomsHint.textContent = error instanceof LoginRequired
+          ? "Sessione scaduta. Accedi di nuovo."
+          : error.message || "Impossibile salvare l’impostazione. Riprova.";
+      } finally {
+        roomsSwitch.disabled = false;
+      }
+    });
+    roomsRow.append(roomsCopy, roomsSwitch);
     const averageLabel = el("label", "settings-average-label", "Media generale");
     averageLabel.htmlFor = "grade-average-mode";
     const averageMode = document.createElement("select");
@@ -113,6 +159,7 @@ const Settings = (() => {
         ? "Sessione scaduta. Accedi di nuovo."
         : error.message || "Impossibile caricare la preferenza della media.";
       averageMode.disabled = false;
+      roomsSwitch.disabled = false;
     });
     const themeSection = el("div", "settings-theme");
     const themeHint = el("p", "settings-average-hint", "Aspetto e colore si applicano subito.");
@@ -139,7 +186,7 @@ const Settings = (() => {
     back.addEventListener("click", onBack);
     const footer = el("div", "settings-footer");
     footer.append(back);
-    root.replaceChildren(title, lead, subjects, timetable, themeSection, averageLabel, averageMode, averageHint, footer);
+    root.replaceChildren(title, lead, subjects, timetable, roomsRow, themeSection, averageLabel, averageMode, averageHint, footer);
     replaceView("settings");
     if (latestProfile) applyProfile(latestProfile);
   }

@@ -25,6 +25,7 @@ from pathlib import Path
 HALF_LIFE_DAYS = 10.0   # peso delle osservazioni: dimezza ogni 10 giorni
 LOOKBACK_DAYS = 28      # quanto indietro andare a leggere le lezioni (basta 1 richiesta)
 MAX_HPOS = 12
+ROOM_MAX_LENGTH = 40     # lunghezza massima del nome di un'aula ("108", "Lab info 4")
 MIN_SLOTS = 6           # righe mostrate al minimo (se non ci sono dati)
 SUBJECT_COLORS = ("red", "green", "blue", "yellow", "brown", "purple", "orange", "teal", "pink")
 LAB_TYPE = "Attività di laboratorio"
@@ -182,6 +183,14 @@ def _clean_name(name: str | None) -> str | None:
     return " ".join(name.split()) or None
 
 
+def _clean_room(room: str | None) -> str | None:
+    """Aula scelta dall'utente (numero o testo): niente caratteri di controllo, spazi normalizzati, lunghezza limitata."""
+    if not isinstance(room, str):
+        return None
+    cleaned = _clean_name(room)
+    return cleaned[:ROOM_MAX_LENGTH].strip() if cleaned else None
+
+
 def _is_hex_color(value: str) -> bool:
     """Verifica se una stringa è un colore hex RGB valido (#RGB o #RRGGBB)."""
     if not isinstance(value, str):
@@ -197,7 +206,7 @@ def validate_setup(config_in: dict[int, dict], cells: list[dict],
     - config: {"<id materia>": {"name": str | None, "lab": bool, "color": str | None}},
       solo per le materie personalizzate;
     - cells: orario senza celle vuote, con il nome originale della materia
-      (preso dal server, mai dal client).
+      (preso dal server, mai dal client) e, se indicata, l'aula (`room`).
     Solleva ValueError se qualcosa non va.
     """
     known = {s["id"]: s["description"] for s in subjects}
@@ -228,7 +237,11 @@ def validate_setup(config_in: dict[int, dict], cells: list[dict],
         lab = bool(c.get("lab"))
         if lab and not config.get(str(sid), {}).get("lab"):
             raise ValueError("Ora di laboratorio assegnata a una materia senza laboratorio.")
-        out.append({"weekday": c["weekday"], "hpos": c["hpos"],
-                    "subject_id": sid, "subject": known[sid], "lab": lab})
+        cell = {"weekday": c["weekday"], "hpos": c["hpos"],
+                "subject_id": sid, "subject": known[sid], "lab": lab}
+        room = _clean_room(c.get("room"))
+        if room:
+            cell["room"] = room   # l'aula esiste solo per le ore con lezione
+        out.append(cell)
     out.sort(key=lambda c: (c["weekday"], c["hpos"]))
     return config, out
