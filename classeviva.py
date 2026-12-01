@@ -217,6 +217,13 @@ class Utente:
         response.raise_for_status()
         return json.loads(response.text)
 
+    def card(self):
+        # Scheda dello studente: contiene i dati della scuola (usati solo per l'analitica anonima)
+        endpoint = apiUrl + f"/students/{self.login['studentId']}/card"
+        response = requests.get(endpoint, headers=self.headers, timeout=15)
+        response.raise_for_status()
+        return json.loads(response.text)
+
     def voti(self):
         # Recupera i voti dello studente
         endpoint = apiUrl + f"/students/{self.login['studentId']}/grades26"

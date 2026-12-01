@@ -63,7 +63,21 @@ Con `?debug=1` il pulsante «Simula aggiornamento (banner)» mostra un banner di
 
 ## Analittica
 
-Per migliorare l'esperienza e correggere bug, potrei implementare un sistema di analittica completamente anonimo, trasparente e **opzionale**.
+Per migliorare l'esperienza e correggere bug BetterViva raccoglie statistiche d'uso **anonime**: il server non salva nessun identificativo (né utente, né sessione, né IP, né user agent) e nessun dato si può collegare a una persona. Sono salvati solo contatori aggregati (giorno e ora, mai il minuto) e tabelle separate, in un database a parte (`data/analytics.db`).
+
+**Base (attiva di default, si disattiva da Impostazioni → Privacy)**
+- Utenti giornalieri, settimanali e mensili: il dispositivo manda al massimo un segnale al giorno (la data dell'ultimo è in `localStorage`), quindi non esistono retention né coorti.
+- Aperture per ora, schermate aperte, funzioni usate (con il valore scelto tra poche opzioni: tema, colore predefinito, modalità…), sistema (versione, app installata o browser, tipo di schermo, sistema operativo).
+- Scuola e nomi originali delle materie, ognuno in una tabella a sé.
+- Errori (accesso non riuscito, errori del server) e conteggi degli errori di riconoscimento di verifiche e interrogazioni corretti dall'utente, senza testo.
+
+**Opzionale (casella nel login o in Impostazioni → Privacy, spenta di default)**
+- Testo degli eventi riconosciuti come verifica/interrogazione e di quelli corretti a mano, con ciò che aveva riconosciuto l'app: serve a migliorare il riconoscimento. Il server li ripulisce (email, link, numeri lunghi e nomi propri spariscono), li deduplica e li cancella dopo 180 giorni.
+- Nomi con cui le materie sono state rinominate (coppia originale → nuovo nome, senza legame con chi l'ha fatto).
+
+Non viene mai raccolto: password, token, nome, classe, voti, note, assenze, contenuto della bacheca, colori esadecimali personalizzati. L'invio (`POST /api/a`) non usa cookie né sessione e non finisce nei log di accesso dell'app.
+
+**Pagina admin** (`/admin/stats`): grafici di utenti, orari, schermate, funzioni, contenuti (con matrice di confusione ed esportazione CSV), scuole, materie e sistema. Si attiva impostando `BV_ADMIN_PASSWORD` nel `.env` (accesso HTTP Basic, nome utente libero); senza la variabile la pagina non esiste. Cloudflare Tunnel può comunque registrare gli indirizzi IP a livello di rete: disattiva i log lato Cloudflare se vuoi che nulla sia tracciabile.
 
 ## TODO
 

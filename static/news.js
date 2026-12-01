@@ -111,6 +111,7 @@ const News = (() => {
     const item = normalize(raw);
     const dialog = $("news-dialog");
     if (!item || !dialog) return;
+    Analytics.feature("news_open");
     $("news-title").textContent = item.title;
     const date = $("news-date");
     date.hidden = !item.date;

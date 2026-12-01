@@ -39,6 +39,8 @@ const Setup = (() => {
   let onDone = () => {};
   let mode = "initial";                 // initial, subjects, timetable
   let dirty = false;
+  const editedNames = new Set();         // materie rinominate a mano in questa sessione (per l'analitica)
+  let trackedStep = null;
   let proposalUpdate = null, proposalRevision = 0;
   let timetableUpdate = null, timetableRevision = 0;
 
@@ -223,6 +225,10 @@ const Setup = (() => {
   function render() {
     const root = $("setup-body");
     root.replaceChildren();
+    if (step >= 0 && `${mode}_${step}` !== trackedStep) {
+      trackedStep = `${mode}_${step}`;
+      Analytics.screen(`setup_${trackedStep}`);
+    }
     window.scrollTo(0, 0);
     if (step === -1) {
       renderShell(root, el("p", "setup-status", "Carico la configurazione…"));
@@ -361,6 +367,7 @@ const Setup = (() => {
       name.setAttribute("aria-label", `Nome per ${s.name}`);
       name.title = s.name;
       name.addEventListener("input", () => {
+        editedNames.add(s.id);
         config[s.id].name = name.value;
         colorButton.firstChild.textContent = (nameOf(s).trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("") || "?").toUpperCase();
         colorButton.setAttribute("aria-label", `Scegli il colore per ${nameOf(s)}`);
@@ -372,6 +379,7 @@ const Setup = (() => {
 
       const lab = button("lab-switch", `Laboratorio per ${nameOf(s)}`, () => {
         config[s.id].lab = !config[s.id].lab;
+        Analytics.feature("subject_lab_toggle", config[s.id].lab ? "on" : "off");
         lab.setAttribute("aria-checked", String(config[s.id].lab));
         dirty = true;
       });
@@ -386,6 +394,7 @@ const Setup = (() => {
       palette.setAttribute("aria-label", `Colore di ${nameOf(s)}`);
       COLORS.forEach(([value, label, sample]) => {
         const swatch = button("subject-swatch", label, () => {
+          Analytics.feature("subject_color_changed", String(value));
           config[s.id].color = value;
           card.style.setProperty("--subject-color", sample);
           palette.querySelectorAll('[role="radio"]').forEach((option) => {
@@ -455,6 +464,7 @@ const Setup = (() => {
     applyBtn.addEventListener("click", () => {
       const color = cpState.currentHex;
       if (!color) return;
+      Analytics.feature("subject_color_changed", "custom");   // mai l'esadecimale: sarebbe un'impronta
       config[subjectId].color = color;   // hex diretto: il backend lo accetta come colore valido
       card.style.setProperty("--subject-color", color);
       const customSwatch = cpState.palette.querySelector(".subject-swatch-custom");
@@ -754,6 +764,7 @@ const Setup = (() => {
     copy.append(el("b", null, "Cambi aula a ogni ora?"),
       el("p", null, "Se la tua classe si sposta, potrai indicare l'aula di ogni ora e la vedrai nell'orario."));
     const toggle = button("lab-switch", "Cambio aula a ogni ora", () => {
+      Analytics.feature("setup_rooms_toggle", roomsEnabled ? "off" : "on");
       roomsEnabled = !roomsEnabled;
       dirty = true;
       const y = window.scrollY;
@@ -790,6 +801,7 @@ const Setup = (() => {
     data.days.forEach((day) => {
       const dayUncertain = [...flagged].some((key) => Number(key.split("-")[0]) === day);
       const tab = button("setup-day", null, () => {
+        Analytics.feature("setup_day_select");
         selectedDay = day;
         render();
       }, el("span", "setup-day-label", (DAYS[day] || "").slice(0, 3)),
@@ -807,6 +819,7 @@ const Setup = (() => {
     const countControl = el("div", "hour-count");
     const decrease = button("hour-count-button", "Meno ore", () => {
       if (!dayCounts[wd]) return;
+      Analytics.feature("setup_hours_change", "down");
       const key = cellKey(wd, dayCounts[wd]);
       picks[key] = NONE;
       delete rooms[key];
@@ -819,6 +832,7 @@ const Setup = (() => {
     const output = el("output", null, `${count} ${count === 1 ? "ora" : "ore"}`);
     const increase = button("hour-count-button", "Più ore", () => {
       if (dayCounts[wd] >= 10) return;
+      Analytics.feature("setup_hours_change", "up");
       dayCounts[wd]++;
       data.slots = Math.max(data.slots, dayCounts[wd]);
       dirty = true;
@@ -915,6 +929,20 @@ const Setup = (() => {
   }
 
   /* ---------- Salvataggio ---------- */
+  // Analitica: salvataggio riuscito e, solo con il consenso opzionale, le materie rinominate a mano
+  function reportSaved(kind) {
+    Analytics.feature(kind, mode);
+    const pairs = subjects
+      .filter((s) => editedNames.has(s.id))
+      .map((s) => ({ original: s.name, renamed: (config[s.id]?.name || "").trim() }))
+      .filter((pair) => pair.renamed && pair.renamed !== pair.original);
+    if (pairs.length) {
+      Analytics.feature("subject_renamed", String(pairs.length));
+      Analytics.renames(pairs);
+    }
+    editedNames.clear();
+  }
+
   async function save(ev) {
     const btn = ev.currentTarget;
     let err = $("setup-error");
@@ -955,6 +983,7 @@ const Setup = (() => {
         const j = await res.json().catch(() => ({}));
         throw new Error(typeof j.detail === "string" ? j.detail : "Impossibile salvare l'orario.");
       }
+      reportSaved("timetable_saved");
       onDone();
     } catch (e) {
       if (e instanceof LoginRequired) return showLogin(e.message);
@@ -987,6 +1016,7 @@ const Setup = (() => {
         const result = await res.json().catch(() => ({}));
         throw new Error(typeof result.detail === "string" ? result.detail : "Impossibile salvare le materie.");
       }
+      reportSaved("subjects_saved");
       onDone();
     } catch (error) {
       if (error instanceof LoginRequired) return showLogin(error.message);

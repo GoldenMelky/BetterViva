@@ -82,6 +82,7 @@ function usernameHint(username) {
 }
 
 function showUsernameHelp(username = "") {
+  Analytics.feature("username_help_open");
   $("username-help-hint").textContent = usernameHint(username);
   const dialog = $("username-help-dialog");
   if (!dialog.open) dialog.showModal();
@@ -303,6 +304,7 @@ async function fetchApi(path, options) {
       await silentLogin();
       res = await fetch(path, options);
     }
+    if (res.status >= 400 && res.status !== 401) Analytics.apiError(path, res.status);
     return res;
   });
 }
@@ -344,6 +346,24 @@ function cachePathsAffectedByMutation(path) {
   if (path === "/api/settings/theme") return ["/api/me"];
   if (path === "/api/settings/rooms") return ["/api/me", "/api/timetable"];
   return [];
+}
+
+// Funzioni usate che passano da una modifica al backend: si registrano qui, in un posto solo.
+// (Le altre — interfaccia senza chiamate al server — chiamano Analytics.feature() dove accadono.)
+function trackMutation(path, method, options) {
+  let body = {};
+  try { body = JSON.parse(options.body || "{}") || {}; } catch { /* corpo non JSON */ }
+  if (/^\/api\/events\/[0-9a-f]{12}\/done$/.test(path)) Analytics.feature("task_done_toggle", body.done ? "done" : "undone");
+  else if (/^\/api\/noticeboard\/[^/]+\/\d+\/read$/.test(path)) Analytics.feature(options.body ? "notice_reply" : "notice_opened");
+  else if (/^\/api\/notes\/[A-Z]{4}\/\d+\/read$/.test(path)) Analytics.feature("note_opened");
+  else if (path === "/api/absences/justifications") Analytics.feature("justification_created", ["assenza", "ritardo", "uscita"][body.evtType] || "");
+  else if (/^\/api\/absences\/justifications\/\d+$/.test(path)) Analytics.feature(method === "DELETE" ? "justification_deleted" : "justification_updated");
+  else if (path === "/api/settings/theme") {
+    Analytics.feature("theme_mode_changed", body.mode);
+    Analytics.feature("theme_accent_changed", body.accent);
+  } else if (path === "/api/settings/rooms") Analytics.feature("rooms_toggle", body.enabled ? "on" : "off");
+  else if (path === "/api/settings/grade-average-mode") Analytics.feature("average_mode_changed", body.mode);
+  else if (path === "/api/settings/color-prompt-dismissed") Analytics.feature("color_prompt_dismissed");
 }
 
 function invalidateApiCache(paths, scope = cacheScope) {
@@ -422,6 +442,7 @@ async function api(path, options = {}) {
     const response = await fetchApi(path, options);
     if (response.ok) {
       invalidateApiCache(cachePathsAffectedByMutation(path));
+      trackMutation(path, method, options);
     }
     return response;
   }
@@ -518,6 +539,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 $("logo-button").addEventListener("click", () => {
+  Analytics.feature("manual_refresh");
   if (cacheScope) refreshCachedApiEndpoints();
 });
 
@@ -638,6 +660,7 @@ function profileInitials(name) {
 }
 
 function openProfile() {
+  Analytics.feature("profile_open");
   const content = $("profile-sheet-template").content.cloneNode(true);
   const profile = currentProfile || {};
   const name = profile.name || "Informazione non disponibile";
@@ -652,6 +675,7 @@ function openProfile() {
     field.textContent = value || "Non disponibile";
   });
   content.querySelector(".profile-settings").addEventListener("click", () => {
+    Analytics.feature("profile_settings_open");
     profileSheetAction = () => {
       navigateTo("settings");
       Settings.open(appBack);
@@ -738,6 +762,7 @@ function show(view) {
   $("menu-debug").hidden = !debugMode;
   syncMenuMode(view);
   $("status").textContent = "";
+  if (view !== currentView && view !== "debug") Analytics.screen(view);
   currentView = view;
   if (animate && !reducedMotion.matches) playViewChange(ghost, $(`view-${view}`));
   syncBackButton();
@@ -805,6 +830,7 @@ async function enter(profileResponse = null) {
     return;
   }
   currentProfile = me;
+  Analytics.start(me);
   Theme.sync(me.theme);
   $("avatar").textContent = profileInitials(me.name);
   $("avatar").setAttribute("aria-label", `Apri il profilo di ${me.name || "utente"}`);
@@ -1013,6 +1039,8 @@ window.addEventListener("bv-notification-open", ({ detail }) => {
 });
 
 async function logout() {
+  Analytics.feature("logout");
+  Analytics.flush();
   await requestWithStatus(() => fetch("/api/logout", { method: "POST" })).catch(() => {});
   await dbClear();
   $("password").value = "";
@@ -1030,10 +1058,14 @@ $("login-form").addEventListener("submit", async (e) => {
     const password = $("password").value;
     // "testuser" è l'utente di prova gestito dal backend
     if (username !== "testuser" && !isValidUsername(username)) {
+      Analytics.error("login_bad_format");
       showUsernameHelp(username);
       throw new LoginError("Il codice utente non è nel formato corretto.");
     }
+    Analytics.setExtra($("analytics-optin").checked);   // consenso opzionale scelto nel form
     await postLogin(username, password);
+    Analytics.feature("login", $("remember").checked ? "remember" : "no_remember");
+    Analytics.feature("analytics_optin", $("analytics-optin").checked ? "on" : "off");
     if ($("remember").checked) await saveCredentials(username, password);
     else await dbClear();
     const previousScope = await dbGet("api-cache-scope");
@@ -1045,6 +1077,9 @@ $("login-form").addEventListener("submit", async (e) => {
     $("password").value = "";
     await enter();
   } catch (err) {
+    if (err instanceof LoginError && !err.badUsername && !/formato corretto/.test(err.message)) {
+      Analytics.error(err.invalid ? "login_failed" : "login_unreachable");
+    } else if (err instanceof LoginError && err.badUsername) Analytics.error("login_bad_format");
     showLogin(err.message);
     if (err.badUsername) showUsernameHelp($("username").value.trim());
   } finally {
@@ -1057,6 +1092,7 @@ $("password-toggle").addEventListener("click", (event) => {
   const input = $("password");
   const visible = input.type === "password";
   input.type = visible ? "text" : "password";
+  Analytics.feature("password_visibility_toggle", visible ? "shown" : "hidden");
   event.currentTarget.setAttribute("aria-pressed", String(visible));
   event.currentTarget.setAttribute("aria-label", visible ? "Nascondi password" : "Mostra password");
 });
@@ -1070,6 +1106,7 @@ for (const view of backViews) {
 }
 syncBackButton();
 $("feedback-button").addEventListener("click", () => {
+  Analytics.feature("feedback_open");
   $("feedback-dialog").showModal();
   $("feedback-message").focus();
 });
@@ -1096,6 +1133,7 @@ $("feedback-form").addEventListener("submit", async (event) => {
     if (!response.ok) throw new Error(body.detail || "Impossibile inviare il feedback. Riprova.");
     $("feedback-message").value = "";
     status.classList.add("success");
+    Analytics.feature("feedback_sent");
     status.textContent = "Grazie! Il tuo feedback è stato inviato.";
   } catch (error) {
     status.textContent = error instanceof LoginError
@@ -1106,6 +1144,7 @@ $("feedback-form").addEventListener("submit", async (event) => {
   }
 });
 $("menu-button").addEventListener("click", (e) => {
+  Analytics.feature("menu_open");
   const menu = $("app-menu");
   setFabOpen(menu.hidden || menu.classList.contains("closing"));
 });
@@ -1147,6 +1186,7 @@ $("menu-collapse").addEventListener("click", () => {
   document.body.classList.add("sidebar-animate");   // la transizione vale solo per il clic, non per il primo disegno
   sidebarAnimTimer = setTimeout(() => document.body.classList.remove("sidebar-animate"), 420);
   setSidebarCollapsed(!document.body.classList.contains("sidebar-collapsed"));
+  Analytics.feature("sidebar_toggle", document.body.classList.contains("sidebar-collapsed") ? "collapsed" : "expanded");
 });
 $("menu-home").addEventListener("click", () => showHome());
 $("menu-grades").addEventListener("click", () => {
@@ -1189,6 +1229,7 @@ if (!window.crypto?.subtle) {
 
 /* ---------- Avvio ---------- */
 (async function init() {
+  Analytics.open();
   await InstallPrompt.init();
   if (!navigator.onLine) {
     syncFailed = true;

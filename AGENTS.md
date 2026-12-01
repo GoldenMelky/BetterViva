@@ -20,15 +20,17 @@ Webapp mobile-first (PWA) sopra le API **non documentate** di ClasseViva (Spaggi
 - `verifiche.py` — `classify(text)` riconosce verifiche/interrogazioni (funzione pura, liste di regex in cima).
 - `overrides.py` — applica le correzioni manuali di `kind`. `grades.py` — medie e voti. `timetable.py` — rilevamento orario, anno scolastico (1 set – 31 ago), validazione setup.
 - `news/news.json` — novità/comunicazioni pubbliche (formato nel README); `main.py` le serve in `GET /api/news` (senza login) e allarga la CSP con `connect-src` verso `NEWS_EXTERNAL_ORIGINS`.
+- `analytics.py` — analitica anonima: DB a parte (`data/analytics.db`), validazione di `POST /api/a`, pulizia dei testi, query della pagina admin. `admin/` (`index.html`, `admin.js`, `admin.css`) — pagina `/admin/stats` (HTTP Basic, password in `BV_ADMIN_PASSWORD`; senza variabile non esiste), servita da `main.py` fuori da `/static`.
 - `sources.py` — stub inutilizzato (`NotImplementedError`): ignoralo. `text.txt` — appunti sulle API delle assenze (riferimento). `improvments.md` — backlog di idee.
 
 **Frontend (`static/`)** — ogni vista è un modulo-IIFE globale (`const Nome = (() => {...; return {open}})()`):
 - `index.html` (tutte le viste come `<section id="view-xxx" hidden>`, dialog, template), `style.css` (un'unica pagina, tema scuro rosso, variabili in `:root`).
 - `app.js` — cuore: IndexedDB (`kv`), credenziali cifrate, `api()` con cache per account, rinnovo sessione, navigazione (`show`, `navigateTo`, `restoreView`, `popstate`), menu, login.
 - Viste: `home.js`, `calendar.js`, `grades.js`, `subjects.js`, `absences.js`, `noticeboard.js` (bacheca), `notes.js`, `settings.js`, `setup.js`.
+- `analytics.js` — client dell'analitica (`Analytics.feature/screen/error/...`), caricato **prima** di tutti gli altri moduli. Vedi la checklist H.
 - `theme.js` — tema (aspetto scuro/chiaro/automatico + colore principale): caricato nell'`<head>` **prima** del CSS, imposta `data-theme`/`data-accent` su `<html>`; `Theme.controls()` è il selettore condiviso da setup e impostazioni. Il tema è in `options.theme` (`PUT /api/settings/theme`, letto da `/api/me`).
 - `sheet.js` (bottom sheet `Sheet`, `EventSheet`), `notifications.js` (campanella: confronto di snapshot), `banners.js` (banner temporanei: riepilogo registro e novità; ascolta `bv-notifications-added`), `news.js` (legge `SOURCES`, unisce per `id`, crea le notifiche di tipo `news`), `richtext.js` (Markdown/HTML → DOM sicuro, senza `innerHTML`), `pwa.js` (registra il service worker), `sw.js`, `manifest.webmanifest`.
-- **Ordine degli `<script>` in `index.html`:** sheet, calendar, home, grades, subjects, absences, noticeboard, notes, setup, settings, notifications, richtext, news, banners, **app**, pwa. Un modulo usato da `app.js` va caricato **prima** di `app.js`.
+- **Ordine degli `<script>` in `index.html`:** analytics, sheet, calendar, home, grades, subjects, absences, noticeboard, notes, setup, settings, notifications, richtext, news, banners, **app**, pwa. Un modulo usato da `app.js` va caricato **prima** di `app.js`.
 
 ## Come funzionano le cose (da non rompere)
 
@@ -95,11 +97,22 @@ Tutto in `notifications.js`: `xxxSnapshot(data)` + ramo in `snapshotFor`, `diffX
 4. Se tocchi `events.py` / `verifiche.py`, verifica con casi reali di testo (`python -c "from verifiche import classify; print(classify('...'))"`).
 5. Se il bug nasce da un cambio di formato dell'API di ClasseViva, rendi il codice tollerante invece di assumere la nuova forma.
 
+### H) Analitica: ogni funzione va loggata (regola sempre valida)
+Ogni funzione che l'utente può usare **deve** registrare un evento con `Analytics.feature("nome_funzione", "valore?")`, nel punto in cui l'azione avviene. Una funzione senza log è una modifica incompleta, come una senza checklist A.
+1. **Nome**: `snake_case`, solo `a-z0-9_`, max 40 caratteri, descrive la funzione (`grade_calculator_open`, `theme_mode_changed`, `home_mode_switch`). **Valore** (opzionale, max 40 caratteri, `A-Za-z0-9_ .:/+-`): solo una scelta tra poche opzioni (`dark`, `on/off`, `prev/next`, un preset di colore). **Mai** testo libero, nomi, esadecimali, id, date o numeri di identificazione: sarebbero un'impronta.
+2. **Dove**: azioni che passano da una modifica al backend (`api()` con POST/PUT/DELETE) → un ramo in `trackMutation()` in `app.js`, **non** nel modulo. Tutto il resto (filtri, schede, calcolatori, interruttori locali, pulsanti) → `Analytics.feature(...)` nel gestore di click/change.
+3. **Schermate**: `show(view)` registra già ogni vista. Sotto-schermate e passi (dettaglio materia, passi del setup) → `Analytics.screen("nome")`. Una nuova vista (checklist C) è registrata da sola: controlla solo che il nome compaia nella pagina admin.
+4. **Errori**: errori HTTP (≥400, tranne 401) li registra `fetchApi`; errori nuovi e significativi → `Analytics.error("nome", "valore?")`. Gli errori di riconoscimento verifiche/interrogazioni li gestisce `Analytics.correction()` (chiamata da `setKind` in `sheet.js`): se cambi `verifiche.py` o la scheda evento, mantieni quel flusso.
+5. **Anonimato (non negoziabile)**: nessun id utente/sessione, nessun IP o user agent, nessun legame tra dati diversi; `studentId` e i dati dell'account non devono mai arrivare ad `analytics.py`. I dati opzionali (testi eventi, materie rinominate) partono solo se `Analytics.getPrefs().extra` è attivo (già controllato in `labelEvents/correction/renames`): non aggirarlo.
+6. **Se aggiungi un tipo di dato** (nuova tabella o colonna): schema in `analytics.py`, sezione nella pagina admin (`admin.js`) e README (sezione Analitica). Una nuova funzione normale **non** richiede modifiche al server: i nomi sono validati per formato, non per elenco.
+7. `BUILD` in `analytics.js` va tenuto uguale al numero di `CACHE` in `sw.js` (`betterviva-vN` → `"vN"`).
+8. Il login usa `Analytics.setExtra()` con la casella `#analytics-optin` (opzionale, spenta di default); le due opzioni si cambiano anche in Impostazioni → Privacy. L'analitica di base è attiva di default e si disattiva solo da lì.
+
 ### G) Cambi ad autenticazione, cookie, CSP o rate limit
 Fermati e chiedi conferma: sono le parti più delicate (blocco IP di Spaggiari, credenziali cifrate nel browser).
 
 ## Verifiche (non ci sono test automatici)
-- Python: `python -m py_compile main.py classeviva.py db.py events.py grades.py timetable.py verifiche.py overrides.py`
+- Python: `python -m py_compile main.py analytics.py classeviva.py db.py events.py grades.py timetable.py verifiche.py overrides.py`
 - JavaScript: `node --check static/NOME.js` per ogni file toccato.
 - Avvio locale: `BV_SECURE_COOKIE=0 uvicorn main:app --reload --port 8000` (servono `.env` con `BV_TESTUSER`/`BV_TESTPASS`; login con utente `testuser`). WebCrypto e service worker funzionano solo su HTTPS o `localhost`.
 - Dopo modifiche a `sw.js`/`SHELL`: ricarica con "Update on reload" attivo o deregistra il service worker.
@@ -108,4 +121,5 @@ Fermati e chiedi conferma: sono le parti più delicate (blocco IP di Spaggiari, 
 - `requirements.txt` è incompleto (mancano `requests` e `python-dotenv`; `httpx` non è usato): se aggiungi dipendenze aggiornalo e dillo.
 - Non c'è `.gitignore`: **non committare** `.env`, `data/`, `samples/`, `__pycache__/`.
 - `style.css` dichiara il font "Dongle" ma il file non è nel repo; `figtree-latin-wght-normal.woff2` non è in `SHELL`.
+- `/api/me` restituisce `school`, ricavato da `whoami` o da `GET /students/{id}/card` (`Utente.card()`): i nomi delle chiavi (`schName`, `schDedication`, `schCity`) vanno verificati con una risposta reale; `_find_school()` in `main.py` è tollerante.
 - `subjects.json` (nomi corti delle materie) è opzionale e non è nel repo.

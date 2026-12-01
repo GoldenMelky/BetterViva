@@ -319,6 +319,7 @@ const Notifications = (() => {
           button.append(heading);
           if (item.description) button.append(element("span", "notification-description", item.description));
           button.addEventListener("click", async () => {
+            Analytics.feature("notification_open", item.target?.view || "");
             await markItemRead(item.id);
             $("notifications-dialog").close();
             window.dispatchEvent(new CustomEvent("bv-notification-open", { detail: item.target }));
@@ -326,7 +327,7 @@ const Notifications = (() => {
           const dismiss = element("button", "notification-dismiss", "×");
           dismiss.type = "button";
           dismiss.setAttribute("aria-label", "Rimuovi questa notifica");
-          dismiss.addEventListener("click", () => dismissItem(item.id));
+          dismiss.addEventListener("click", () => { Analytics.feature("notification_dismiss", "button"); dismissItem(item.id); });
           row.append(button, dismiss);
           enableSwipeDismiss(row, item.id);
           group.append(row);
@@ -375,6 +376,7 @@ const Notifications = (() => {
         row.classList.remove("dragging");
         row.style.transform = `translateX(${dx > 0 ? "110%" : "-110%"})`;
         row.style.opacity = "0";
+        Analytics.feature("notification_dismiss", "swipe");
         setTimeout(() => dismissItem(id), 160);
       } else {
         reset();
@@ -464,6 +466,7 @@ const Notifications = (() => {
   }
 
   async function open() {
+    Analytics.feature("notifications_open");
     const dialog = $("notifications-dialog");
     const scope = cacheScope;
     const currentGeneration = generation;
@@ -688,7 +691,7 @@ const Notifications = (() => {
 
   $("notifications-button")?.addEventListener("click", open);
   $("notifications-close")?.addEventListener("click", () => $("notifications-dialog").close());
-  $("notifications-clear")?.addEventListener("click", () => clearItems());
+  $("notifications-clear")?.addEventListener("click", () => { Analytics.feature("notifications_clear"); clearItems(); });
   $("debug-clear-notifications")?.addEventListener("click", () => clearItems());
   $("debug-add-task")?.addEventListener("click", () => addDebugNotification("task"));
   $("debug-add-grade")?.addEventListener("click", () => addDebugNotification("grade"));

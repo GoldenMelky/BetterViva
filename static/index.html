@@ -180,6 +180,11 @@
           <input id="remember" type="checkbox" checked>
           <span>Resta connesso su questo dispositivo</span>
         </label>
+        <label class="remember-login">
+          <input id="analytics-optin" type="checkbox">
+          <span>Aiuta a migliorare BetterViva condividendo dati anonimi</span>
+        </label>
+        <p class="login-note login-analytics-note">Le statistiche d’uso anonime di base sono attive: per disattivarle vai nelle impostazioni.</p>
         <p id="login-error" class="login-error" role="alert" hidden></p>
         <button id="login-btn" class="login-submit" type="submit">Accedi</button>
         <p class="login-note">Non ricordi la password?</p>
@@ -263,6 +268,7 @@
     <p id="status" class="status"><span class="spinner" role="status" aria-label="Caricamento"></span></p>
   </main>
 
+  <script src="/static/analytics.js"></script>
   <script src="/static/sheet.js"></script>
   <script src="/static/calendar.js"></script>
   <script src="/static/home.js"></script>

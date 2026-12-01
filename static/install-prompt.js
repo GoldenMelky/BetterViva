@@ -189,6 +189,7 @@ const InstallPrompt = (() => {
       deferredPrompt.prompt();
       const { outcome } = await deferredPrompt.userChoice;
       console.log("[InstallPrompt] performInstall outcome=" + outcome);
+      Analytics.feature("install_prompt", outcome === "accepted" ? "installed" : "refused");
       if (outcome === "accepted") {
         hide();
       }
@@ -204,12 +205,14 @@ const InstallPrompt = (() => {
   }
 
   async function dismiss() {
+    Analytics.feature("install_prompt", "later");
     console.log("[InstallPrompt] dismiss Più tardi");
     hide();
     await saveDismissed();
   }
 
   async function neverAsk() {
+    Analytics.feature("install_prompt", "never");
     console.log("[InstallPrompt] neverAsk Non chiederlo più");
     hide();
     await saveDismissed();

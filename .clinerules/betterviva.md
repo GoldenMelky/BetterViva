@@ -9,4 +9,5 @@ Regole che non vanno mai dimenticate:
 - Ogni nuovo file in `static/` va in `SHELL` di `sw.js` (+ incremento di `CACHE`) e, se è JS, in `index.html` prima di `app.js`.
 - Le chiamate dati del frontend passano da `api()`; le viste ascoltano `bv-api-cache-update`.
 - Non aprire note/avvisi in automatico (segna "letto" al docente). Non aggiungere login extra verso ClasseViva.
+- Ogni funzione nuova va loggata con `Analytics.feature("nome", "valore?")` (anonimo, mai testo libero o id): vedi `AGENTS.md` → checklist H.
 - Scrivi in italiano. A fine task: `python -m py_compile` / `node --check` sui file toccati e riepilogo dei file modificati.

@@ -379,10 +379,12 @@ const Home = (() => {
       option.setAttribute("aria-pressed", String(option.dataset.option === mode));
     });
     if (items.length) { view().snap(idx); paint(idx); }
+    if (save) Analytics.feature("home_mode_switch", mode);
     if (save) { try { localStorage.setItem(MODE_KEY, mode); } catch { /* preferenza non salvata */ } }
   }
 
   function render(data, tt, selectedDate = null, preserveEventsScroll = false) {
+    Analytics.labelEvents(data?.events);   // opzionale: testi riconosciuti come verifica/interrogazione
     const savedEventsScroll = preserveEventsScroll ? list.scrollTop : null;
     homeData = data;
     const today = localToday();
@@ -423,7 +425,7 @@ const Home = (() => {
       const btn = document.createElement("button");
       btn.type = "button"; btn.className = "day";
       labels.forEach((l) => { const s = document.createElement("span"); s.textContent = l; btn.append(s); });
-      btn.addEventListener("click", () => goTo(i));
+      btn.addEventListener("click", () => { Analytics.feature("day_select"); goTo(i); });
       sel.append(btn); items.push(btn);
 
       const panel = document.createElement("div");
@@ -586,6 +588,7 @@ const Home = (() => {
       option.addEventListener("click", () => applyMode(option.dataset.option));
     });
     todayButton.addEventListener("click", () => {
+      Analytics.feature("today_button");
       goToToday();
       Calendar.goToToday();
     });

@@ -110,6 +110,7 @@ const Notes = (() => {
     for (const [value, label] of FILTERS) {
       const count = all.filter((item) => inFilter(item, value)).length;
       const chip = button("", `notes-chip group-${value}${filter === value ? " active" : ""}`, () => {
+        Analytics.feature("notes_filter", value);
         filter = value;
         renderFilters();
         renderList();

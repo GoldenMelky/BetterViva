@@ -120,6 +120,7 @@ const Noticeboard = (() => {
     search.setAttribute("aria-label", "Cerca avvisi e comunicazioni");
     search.value = searchTerm;
     search.addEventListener("input", () => {
+      Analytics.feature("noticeboard_search");
       searchTerm = search.value;
       renderList();
       search.setSelectionRange(searchTerm.length, searchTerm.length);
@@ -171,6 +172,7 @@ const Noticeboard = (() => {
       const fileName = textValue(firstValue(attachment, ["fileName", "filename", "name", "attachmentName"]))
         || "Allegato";
       const download = button(`↓  ${fileName}`, "noticeboard-download", async () => {
+        Analytics.feature("notice_attachment_download");
         let path;
         const pubId = item.pubId;
         const attachNum = attachment.attachNum;

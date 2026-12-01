@@ -17,6 +17,58 @@ const Settings = (() => {
     return button;
   };
 
+  // Riga con interruttore (stesso aspetto di «Cambio aula a ogni ora»)
+  function switchRow(id, label, hintText, checked, onChange) {
+    const row = el("div", "settings-switch-row");
+    const copy = el("div", "settings-switch-copy");
+    const hint = el("p", "settings-average-hint", hintText);
+    hint.id = `${id}-hint`;
+    copy.append(el("p", "settings-switch-label", label), hint);
+    const toggle = el("button", "settings-switch");
+    toggle.type = "button";
+    toggle.id = id;
+    toggle.setAttribute("role", "switch");
+    toggle.setAttribute("aria-checked", String(checked));
+    toggle.setAttribute("aria-label", label);
+    toggle.setAttribute("aria-describedby", hint.id);
+    toggle.append(el("span", "settings-switch-track"));
+    toggle.addEventListener("click", () => {
+      const next = toggle.getAttribute("aria-checked") !== "true";
+      toggle.setAttribute("aria-checked", String(next));
+      onChange(next);
+    });
+    row.append(copy, toggle);
+    return row;
+  }
+
+  // Analitica anonima: base (attiva di default) e opzionale (testi e rinominazioni)
+  function analyticsSection() {
+    const prefs = Analytics.getPrefs();
+    const extraRow = switchRow("analytics-extra", "Condividi testi e nomi materia",
+      "Opzionale. Invia in modo anonimo i testi di verifiche e interrogazioni (ripuliti da nomi e dati personali) e i nomi delle materie rinominate.",
+      prefs.extra && prefs.base, (next) => {
+        Analytics.setExtra(next);
+        Analytics.feature("analytics_extra", next ? "on" : "off");
+      });
+    const extraSwitch = extraRow.querySelector(".settings-switch");
+    extraSwitch.disabled = !prefs.base;
+    const baseRow = switchRow("analytics-base", "Statistiche d’uso anonime",
+      "Quante persone usano l’app, a che ora, quali schermate e funzioni, scuola e nomi delle materie. Nessun dato è collegato al tuo account.",
+      prefs.base, (next) => {
+        if (!next) { Analytics.feature("analytics_base_off"); Analytics.flush(); }
+        Analytics.setBase(next);
+        if (next) Analytics.feature("analytics_base_on");
+        extraSwitch.disabled = !next;
+        if (!next) {
+          Analytics.setExtra(false);
+          extraSwitch.setAttribute("aria-checked", "false");
+        }
+      });
+    const section = el("div", "settings-analytics");
+    section.append(el("p", "settings-average-label", "Privacy"), baseRow, extraRow);
+    return section;
+  }
+
   function applyProfile(profile) {
     const averageMode = $("grade-average-mode");
     if (!averageMode) return;
@@ -49,6 +101,7 @@ const Settings = (() => {
     const subjects = el("button", "primary settings-edit", "Configura le materie");
     subjects.type = "button";
     subjects.addEventListener("click", () => {
+      Analytics.feature("settings_subjects_open");
       navigateTo("setup");
       show("setup");
       Setup.editSubjects(returnToSettings);
@@ -56,6 +109,7 @@ const Settings = (() => {
     const timetable = el("button", "primary settings-edit", "Configura l’orario");
     timetable.type = "button";
     timetable.addEventListener("click", () => {
+      Analytics.feature("settings_timetable_open");
       navigateTo("setup");
       show("setup");
       Setup.editTimetable(returnToSettings);
@@ -186,7 +240,7 @@ const Settings = (() => {
     back.addEventListener("click", onBack);
     const footer = el("div", "settings-footer");
     footer.append(back);
-    root.replaceChildren(title, lead, subjects, timetable, roomsRow, themeSection, averageLabel, averageMode, averageHint, footer);
+    root.replaceChildren(title, lead, subjects, timetable, roomsRow, themeSection, averageLabel, averageMode, averageHint, analyticsSection(), footer);
     replaceView("settings");
     if (latestProfile) applyProfile(latestProfile);
   }

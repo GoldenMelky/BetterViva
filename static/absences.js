@@ -109,6 +109,7 @@ const Absences = (() => {
     const tabs = el("div", "absence-tabs");
     for (const [key, label] of [["events", "Eventi"], ["book", "Giustificazioni"]]) {
       const tab = button(label, `absence-tab${activeTab === key ? " active" : ""}`, () => {
+        Analytics.feature("absences_tab", key);
         activeTab = key;
         render();
       });
@@ -162,6 +163,7 @@ const Absences = (() => {
         ? events.length
         : events.filter((item) => String(typeOf(item)) === value).length;
       const chip = button("", `absence-chip${typeFilter === value ? " active" : ""} type-${value}`, () => {
+        Analytics.feature("absences_type_filter", String(value));
         typeFilter = value;
         render();
       });
@@ -179,7 +181,7 @@ const Absences = (() => {
     const filterButton = button(
       `Filtri${filterCount ? ` ${filterCount}` : ""}`,
       `absence-filter-toggle${filtersOpen ? " active" : ""}`,
-      () => { filtersOpen = !filtersOpen; render(); },
+      () => { filtersOpen = !filtersOpen; Analytics.feature("absences_filters_toggle"); render(); },
     );
     filterButton.setAttribute("aria-expanded", String(filtersOpen));
     filterButton.setAttribute("aria-controls", "absence-extra-filters");
@@ -230,7 +232,7 @@ const Absences = (() => {
       status.append(option);
     }
     status.value = statusFilter;
-    status.addEventListener("change", () => { statusFilter = status.value; render(); });
+    status.addEventListener("change", () => { Analytics.feature("absences_status_filter", status.value); statusFilter = status.value; render(); });
     const statusField = el("label", "absence-date-field", "Stato");
     statusField.append(status);
     extraFilters.append(statusField);
@@ -246,6 +248,7 @@ const Absences = (() => {
       input.type = "date";
       input.value = value;
       input.addEventListener("change", () => {
+        Analytics.feature("absences_date_filter");
         setter(input.value);
         render();
       });
@@ -557,6 +560,7 @@ const Absences = (() => {
   }
 
   function openForm({ event = null, justification = null } = {}) {
+    Analytics.feature("justification_form_open", justification ? "edit" : "new");
     const source = justification || event;
     let selectedType = source ? typeOf(source) : 0;
     const currentDate = eventDate(source || {}) || dateInputValue(source?.dateStart) || today();

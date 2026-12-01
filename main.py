@@ -21,10 +21,11 @@ from dotenv import load_dotenv
 
 import requests
 from fastapi import Body, FastAPI, HTTPException, Query, Request, Response
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+import analytics
 import db
 import grades
 import overrides
@@ -51,6 +52,8 @@ NEWS_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 app = FastAPI(docs_url=None, redoc_url=None)
 db.init_db()
+analytics.init_db()
+analytics.install_log_filter()
 
 news_cache: dict = {"mtime": None, "items": []}   # contenuto validato di news.json
 sessions: dict[str, dict] = {}         # sid -> {user: Utente, name, expires}
@@ -230,7 +233,7 @@ async def security_headers(request: Request, call_next):
     )
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
-    if request.url.path.startswith("/api/"):
+    if request.url.path.startswith(("/api/", "/admin/")):
         response.headers["Cache-Control"] = "no-store"
     return response
 
@@ -368,6 +371,7 @@ def me(request: Request):
     s = current_session(request)
     year = timetable.school_year(date.today())
     student_id = s["studentId"]
+    school = school_name(s) if student_id != "testuser" else None   # fuori dal lock: può fare una richiesta
     with me_state_lock:
         state = load_me_state(student_id, year)
         options = state["options"]
@@ -392,6 +396,8 @@ def me(request: Request):
             for subject in subject_config.values()
         )
         return {
+            "analytics_enabled": student_id != "testuser",
+            "school": school,
             "name": s["name"], "first_name": s.get("first_name", ""),
             "class_name": s.get("class_name", ""), "school_year": year,
             "cache_scope": hashlib.sha256(student_id.encode()).hexdigest(),
@@ -407,6 +413,36 @@ def me(request: Request):
             and not options.get("color_settings_configured")
             and not options.get("color_setup_dismissed"),
         }
+
+
+SCHOOL_KEYS = ("schName", "schDedication", "schoolName", "school")
+
+
+def _find_school(data: object) -> str | None:
+    """Cerca il nome della scuola in un dizionario di ClasseViva (chiavi non garantite)."""
+    if isinstance(data, dict) and isinstance(data.get("card"), dict):
+        data = data["card"]
+    if not isinstance(data, dict):
+        return None
+    parts = [str(data[k]).strip() for k in SCHOOL_KEYS if isinstance(data.get(k), str) and data[k].strip()]
+    city = data.get("schCity")
+    if parts and isinstance(city, str) and city.strip():
+        parts.append(city.strip())
+    return " ".join(dict.fromkeys(parts)) or None
+
+
+def school_name(s: dict) -> str | None:
+    """Nome della scuola, per l'analitica anonima. Una sola ricerca per sessione; None se non si trova."""
+    if "school" in s:
+        return s["school"]
+    name = _find_school(s["user"].whoami_data)
+    if not name:
+        try:
+            name = _find_school(s["user"].card())
+        except (requests.RequestException, KeyError, ValueError, TypeError):
+            log.warning("analytics: scheda studente non disponibile")
+    s["school"] = name
+    return name
 
 
 def _resolve_subject_color(color: str | None, config: dict) -> str | None:
@@ -1145,6 +1181,72 @@ def get_news():
         news_cache["mtime"] = mtime
     today = date.today().isoformat()
     return {"items": [i for i in news_cache["items"] if not i["expires"] or i["expires"] >= today]}
+
+
+# ---------- Analitica anonima (vedi analytics.py) ----------
+
+@app.post("/api/a", status_code=204)
+def analytics_collect(body: analytics.AnalyticsIn, request: Request):
+    """Riceve un invio di analitica. Senza sessione, senza cookie e senza salvare IP o user agent."""
+    if not analytics.allow(client_ip(request)):
+        raise HTTPException(429, "Troppe richieste.")
+    try:
+        analytics.record(body)
+    except Exception:   # l'analitica non deve mai disturbare l'app
+        log.warning("analytics: scrittura non riuscita", exc_info=True)
+    return Response(status_code=204)
+
+
+ADMIN_DIR = Path(__file__).parent / "admin"
+ADMIN_ASSETS = {"admin.js": "application/javascript", "admin.css": "text/css"}
+
+
+@app.get("/admin/stats", include_in_schema=False)
+def admin_page(request: Request):
+    analytics.admin_auth(request)
+    return FileResponse(ADMIN_DIR / "index.html")
+
+
+@app.get("/admin/assets/{name}", include_in_schema=False)
+def admin_asset(name: str, request: Request):
+    analytics.admin_auth(request)
+    if name not in ADMIN_ASSETS:
+        raise HTTPException(404, "Non trovato")
+    return FileResponse(ADMIN_DIR / name, media_type=ADMIN_ASSETS[name])
+
+
+@app.get("/admin/api/texts", include_in_schema=False)
+def admin_texts(request: Request, filter: str = Query("all", max_length=12), q: str = Query("", max_length=60),
+                format: str = Query("json", pattern="^(json|csv)$")):
+    analytics.admin_auth(request)
+    if format == "csv":
+        return PlainTextResponse(analytics.texts_csv(filter, q), media_type="text/csv; charset=utf-8",
+                                 headers={"Content-Disposition": 'attachment; filename="testi.csv"'})
+    return analytics.texts(filter, q)
+
+
+@app.get("/admin/api/subjects", include_in_schema=False)
+def admin_subjects(request: Request, q: str = Query("", max_length=60)):
+    analytics.admin_auth(request)
+    return analytics.subjects_stats(q)
+
+
+@app.get("/admin/api/{section}", include_in_schema=False)
+def admin_section(section: str, request: Request, start: str | None = Query(None, alias="from"),
+                  to: str | None = None):
+    analytics.admin_auth(request)
+    handler = analytics.SECTIONS.get(section)
+    if not handler:
+        raise HTTPException(404, "Sezione sconosciuta")
+    return handler(start, to)
+
+
+@app.post("/admin/api/purge", include_in_schema=False)
+def admin_purge(request: Request):
+    analytics.admin_auth(request)
+    if request.headers.get("x-requested-with") != "bv-admin":     # blocca le richieste da altri siti (CSRF)
+        raise HTTPException(403, "Richiesta non valida")
+    return {"removed": analytics.purge_texts()}
 
 
 @app.get("/")

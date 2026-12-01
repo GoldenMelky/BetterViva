@@ -79,10 +79,11 @@ const Banners = (() => {
     };
 
     main.addEventListener("click", () => {
+      Analytics.feature("banner_open");
       dismiss();
       options.onOpen?.();
     });
-    close.addEventListener("click", dismiss);
+    close.addEventListener("click", () => { Analytics.feature("banner_close"); dismiss(); });
     banner.addEventListener("pointerenter", () => clearTimeout(timer));
     banner.addEventListener("pointerleave", () => { if (!gone) arm(); });
     enableSwipeUp(banner, dismiss);

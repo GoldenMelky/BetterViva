@@ -119,6 +119,7 @@ const Grades = (() => {
         : item.periodLabel;
       const isActive = isSubjectTab ? item.subjectId === subjectId : item.periodPos === periodPos;
       const tab = button(label, "grade-period-tab", () => {
+        Analytics.feature(isSubjectTab ? "grades_subject_tab" : "grades_period_tab");
         if (isSubjectTab) {
           navigateToSubject(item.subjectId);
         } else {
@@ -236,6 +237,7 @@ const Grades = (() => {
   }
 
   function openGrade(grade) {
+    Analytics.feature("grade_open");
     const value = el("span", `grade-value ${colorForGrade(grade)}`, grade.displayValue || "—");
     const component = grade.componentDesc || "";
     const date = formattedDate(grade.evtDate);
@@ -296,6 +298,7 @@ const Grades = (() => {
 
   // Calcolatore: si scelgono i voti da considerare (per tipo di prova o a mano) e si simula il prossimo voto
   function openCalculator(subject) {
+    Analytics.feature("grade_calculator_open");
     const eligible = subject.grades
       .map((grade) => {
         const part = contribution(grade);
@@ -315,6 +318,7 @@ const Grades = (() => {
 
     // cambia la selezione e riparte la simulazione dalla nuova media
     function setSelection(test) {
+      Analytics.feature("grade_calculator_chip");
       for (const item of eligible) item.on = test(item);
       resetSimulation();
     }
@@ -354,7 +358,7 @@ const Grades = (() => {
       const toggle = button(
         `${listOpen ? "Nascondi" : "Scegli a mano"} · ${count} di ${eligible.length} voti`,
         "grade-calculator-toggle",
-        () => { listOpen = !listOpen; Sheet.update(...renderCalculator()); },
+        () => { listOpen = !listOpen; Analytics.feature("grade_calculator_manual_list", listOpen ? "open" : "closed"); Sheet.update(...renderCalculator()); },
       );
       toggle.setAttribute("aria-expanded", String(listOpen));
       box.append(toggle);
@@ -364,6 +368,7 @@ const Grades = (() => {
         list.setAttribute("aria-label", "Voti da considerare");
         for (const item of eligible) {
           const row = button("", `grade-calculator-pick${item.on ? " on" : ""}`, () => {
+            Analytics.feature("grade_calculator_pick");
             item.on = !item.on;
             resetSimulation();
           });
@@ -410,6 +415,7 @@ const Grades = (() => {
       targetGroup.append(el("p", "grade-calculator-label", "Per avere la media del..."));
       const targetControls = el("div", "grade-calculator-controls");
       const decrease = button("−", "grade-calculator-step", () => {
+        Analytics.feature("grade_calculator_target", "down");
         target = Math.max(1, target - 0.5);
         Sheet.update(...renderCalculator());
       });
@@ -418,6 +424,7 @@ const Grades = (() => {
       const targetValue = el("span", "grade-calculator-target-value", formatCalculatorGrade(target));
       targetValue.setAttribute("aria-live", "polite");
       const increase = button("+", "grade-calculator-step", () => {
+        Analytics.feature("grade_calculator_target", "up");
         target = Math.min(10, target + 0.5);
         Sheet.update(...renderCalculator());
       });
@@ -436,6 +443,7 @@ const Grades = (() => {
         grades.append(grade);
       }
       const addGrade = button("+", "grade-calculator-add", () => {
+        Analytics.feature("grade_calculator_add_grade");
         extraGrades += 1;
         Sheet.update(...renderCalculator());
       });
@@ -623,6 +631,7 @@ const Grades = (() => {
 
   // Apre direttamente la pagina dei voti di una materia (chi chiama gestisce la history)
   async function openSubject(id) {
+    Analytics.screen("grades_subject");
     show("grades");
     periodPos = null;
     subjectId = null;

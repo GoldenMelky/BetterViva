@@ -137,16 +137,18 @@ const EventSheet = (() => {
   const badge = (kind) => h("span", "badge", NAME[kind] || kind);
   const fmtDate = (iso) => iso.split("-").reverse().join("/");     // 2026-10-12 -> 12/10/2026
 
-  async function setKind(id, kind) {
+  async function setKind(id, kind, event = null) {
     const res = await api(`/api/events/${id}/kind`, {
       method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind }),
     });
     if (!res.ok) throw new Error(res.status);
+    if (event) Analytics.correction(event, kind);   // errori di riconoscimento verificati dall'utente
     Home.load();     // aggiorna in background home e calendario dietro la scheda
   }
 
   /* ---- giorno del calendario ---- */
   function showDay(day, events) {
+    Analytics.feature("day_sheet_open");
     let list = events.slice(), confirming = null, error = "";
 
     function entry(e) {
@@ -158,7 +160,7 @@ const EventSheet = (() => {
         const remove = button("Rimuovi", "", async () => {
           remove.disabled = true;
           try {
-            await setKind(e.id, null);
+            await setKind(e.id, null, e);
             list = list.filter((x) => x.id !== e.id); confirming = null; error = "";
           } catch { error = "Impossibile salvare. Riprova."; }
           draw();
@@ -195,6 +197,7 @@ const EventSheet = (() => {
 
   /* ---- singolo evento ---- */
   function showEvent(ev) {
+    Analytics.feature("event_sheet_open", ev.kind || "");
     const e = { ...ev };
     let marking = false, kind = "verifica", error = "", busy = false;
 
@@ -211,7 +214,7 @@ const EventSheet = (() => {
       const actions = h("div", "sheet-actions");
       const save = async (value, after) => {
         busy = true; error = ""; redraw();
-        try { await setKind(e.id, value); e.kind = value; after(); }
+        try { await setKind(e.id, value, e); e.kind = value; after(); }
         catch { error = "Impossibile salvare. Riprova."; }
         busy = false; redraw();
       };

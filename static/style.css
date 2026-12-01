@@ -2640,3 +2640,9 @@ body.auth-flow > main {
 .settings-switch[aria-checked="true"] .settings-switch-track { border-color: var(--red); background: var(--red); }
 .settings-switch[aria-checked="true"] .settings-switch-track::after { transform: translateX(20px); background: #fff; }
 @media (prefers-reduced-motion: reduce) { .settings-switch-track::after { transition: none; } }
+
+/* Analitica */
+.login-analytics-note { margin: -4px 0 0; font-size: 11px; opacity: .75; }
+#view-login .remember-login:has(#analytics-optin) { align-items: flex-start; }
+#view-login #analytics-optin { margin-top: 2px; }
+.settings-analytics { margin-top: 24px; }

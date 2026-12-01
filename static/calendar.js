@@ -51,8 +51,8 @@ const Calendar = (() => {
       previousButton = document.getElementById("cal-prev");
       nextButton = document.getElementById("cal-next");
       scroll.addEventListener("scroll", updateMonthNav, { passive: true });
-      previousButton.addEventListener("click", () => goToMonth(activeMonth - 1));
-      nextButton.addEventListener("click", () => goToMonth(activeMonth + 1));
+      previousButton.addEventListener("click", () => { Analytics.feature("calendar_month_nav", "prev"); goToMonth(activeMonth - 1); });
+      nextButton.addEventListener("click", () => { Analytics.feature("calendar_month_nav", "next"); goToMonth(activeMonth + 1); });
       window.addEventListener("resize", () => goToMonth(activeMonth, false));
     }
     if (data === renderedData) return;
@@ -114,7 +114,7 @@ const Calendar = (() => {
           } else {
             cell.setAttribute("aria-label", `${dayNumber} ${MONTHS[day.getMonth()]}`);
           }
-          cell.addEventListener("click", () => EventSheet.showDay(dayKey, tests));
+          cell.addEventListener("click", () => { Analytics.feature("calendar_day_open"); EventSheet.showDay(dayKey, tests); });
           row.append(cell);
         }
         grid.append(row);

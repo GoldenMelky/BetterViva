@@ -99,6 +99,7 @@ const Subjects = (() => {
     }
     for (const subject of filtered) {
       const row = button("", "subject-list-card", () => {
+        Analytics.screen("subjects_detail");
         history.pushState({ ...(history.state || {}), bvApp: true, view: "subjects", subjectId: subject.id }, "");
         selectedId = subject.id;
         filter = "all";
@@ -133,6 +134,7 @@ const Subjects = (() => {
     search.value = query;
     const list = el("div", "subjects-list");
     search.addEventListener("input", () => {
+      Analytics.feature("subjects_search");
       query = search.value;
       renderSubjectCards(list);
     });
@@ -202,6 +204,7 @@ const Subjects = (() => {
     // la media apre la schermata dei voti di questa materia
     const averageCard = stats
       ? button("", "subject-summary-card subject-average-card", () => {
+        Analytics.feature("subject_average_open");
         navigateTo("grades");
         history.pushState({ ...(history.state || {}), betterviva: true, view: "grades", gradeSubject: true }, "");
         Grades.openSubject(subject.id);
@@ -234,6 +237,7 @@ const Subjects = (() => {
     pills.setAttribute("aria-label", "Filtra il registro");
     for (const [value, label] of filters) {
       const pill = button(`${label} ${counts[value]}`, `subject-filter${filter === value ? " active" : ""}`, () => {
+        Analytics.feature("subjects_filter", value);
         filter = value;
         renderDetail();
       });
