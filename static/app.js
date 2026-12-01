@@ -86,6 +86,15 @@ function showUsernameHelp(username = "") {
   $("username-help-hint").textContent = usernameHint(username);
   const dialog = $("username-help-dialog");
   if (!dialog.open) dialog.showModal();
+  const media = $("username-help-media");
+  const img = media.querySelector("img");
+  const spinner = $("username-help-spinner");
+  if (img.complete && img.naturalWidth > 0) {
+    spinner.hidden = true;
+  } else {
+    spinner.hidden = false;
+    img.addEventListener("load", () => { spinner.hidden = true; }, { once: true });
+  }
 }
 // La sessione non è rinnovabile: serve il form di login. Si lancia SOLO per un
 // 401 sul login o se non ci sono credenziali salvate, mai per errori del server.

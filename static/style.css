@@ -1108,7 +1108,8 @@ button.primary { padding: 11px 22px; font: inherit; font-size: 1rem; color: var(
 .username-help-details { margin-top: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface-2); }
 .username-help-details summary { padding: 12px 14px; cursor: pointer; font-size: .92rem; }
 .username-help-steps { margin: 0; padding: 0 14px 12px 34px; color: var(--soft); font-size: .88rem; line-height: 1.5; }
-.username-help-media { margin: 0 14px 14px; overflow: hidden; border-radius: 12px; }
+.username-help-media { margin: 0 14px 14px; overflow: hidden; border-radius: 12px; position: relative; }
+.username-help-media .spinner { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); }
 .username-help-media[hidden] { display: none; }
 .username-help-media img, .username-help-media video { display: block; width: 100%; height: auto; }
 

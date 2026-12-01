@@ -83,8 +83,10 @@
         <li>Passa alla <strong>Nuova interfaccia</strong>.</li>
         <li>Apri il tuo <strong>Utente</strong>: il codice è lì.</li>
       </ol>
-      <!-- Animazione/slideshow: inserire qui le immagini dentro #username-help-media e togliere `hidden` -->
-      <div id="username-help-media" class="username-help-media" hidden></div>
+      <div id="username-help-media" class="username-help-media">
+        <img src="/static/tutorial.gif" alt="Tutorial: come trovare il codice utente su ClasseViva">
+        <span id="username-help-spinner" class="spinner" role="status" aria-label="Caricamento…"></span>
+      </div>
     </details>
     <div class="feedback-actions">
       <button id="username-help-close" class="primary" type="button">Ho capito</button>
