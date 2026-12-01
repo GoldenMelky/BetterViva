@@ -187,6 +187,7 @@ class Utente:
                 }, timeout=15,
             )
         else:
+            # Body: solo join, text, file, sign (i campi repl* esistono solo nella risposta).
             response = requests.post(endpoint, json=reply, headers=self.headers, timeout=15)
         response.raise_for_status()
         return response.json()

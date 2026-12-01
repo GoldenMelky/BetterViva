@@ -524,22 +524,22 @@ def read_notice(
         raise HTTPException(422, "Identificativo dell'avviso non valido.")
     try:
         if reply is not None:
-            allowed = {"replJoin", "replText", "replFile", "replSign"}
+            allowed = {"join", "text", "file", "sign"}
             if not all(key in allowed for key in reply):
                 raise HTTPException(422, "Contenuto della risposta non valido.")
-            if "replJoin" in reply and not isinstance(reply["replJoin"], bool):
+            if "join" in reply and not isinstance(reply["join"], bool):
                 raise HTTPException(422, "La conferma deve essere booleana.")
-            if "replSign" in reply and not isinstance(reply["replSign"], bool):
+            if "sign" in reply and not isinstance(reply["sign"], bool):
                 raise HTTPException(422, "La firma deve essere booleana.")
-            if "replText" in reply and (
-                not isinstance(reply["replText"], str) or len(reply["replText"]) > 4000
+            if "text" in reply and (
+                not isinstance(reply["text"], str) or len(reply["text"]) > 4000
             ):
                 raise HTTPException(422, "La risposta testuale non è valida.")
-            if "replFile" in reply and (
-                not isinstance(reply["replFile"], str)
-                or len(reply["replFile"]) > 15 * 1024 * 1024
+            if "file" in reply and (
+                not isinstance(reply["file"], str)
+                or len(reply["file"]) > 15 * 1024 * 1024
                 or not re.fullmatch(
-                    r"data:[^;,\s]+;base64,[A-Za-z0-9+/]*={0,2}", reply["replFile"]
+                    r"data:[^;,\s]+;base64,[A-Za-z0-9+/]*={0,2}", reply["file"]
                 )
             ):
                 raise HTTPException(422, "Il file allegato non è valido o supera il limite.")

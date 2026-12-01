@@ -1269,6 +1269,10 @@ textarea.noticeboard-reply-input { min-height: 100px; resize: vertical; }
 .noticeboard-response-status { min-height: 1.2em; margin: 0; color: var(--error); font-size: .85rem; }
 .noticeboard-response-status:not(.error) { color: var(--soft); }
 .noticeboard-response-success { color: #b6f0ae; }
+.noticeboard-response-state { margin: 10px 0 0; font-size: .9rem; font-weight: 600; }
+.noticeboard-response-state.yes { color: #b6f0ae; }
+.noticeboard-response-state.no { color: var(--error); }
+.noticeboard-response-state.pending { color: var(--soft); }
 .noticeboard-submit {
   min-height: 42px; padding: 10px 16px; border: 0; border-radius: 999px;
   color: var(--text); background: var(--red); font: inherit; cursor: pointer;
