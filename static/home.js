@@ -384,7 +384,7 @@ const Home = (() => {
   }
 
   function render(data, tt, selectedDate = null, preserveEventsScroll = false) {
-    Analytics.labelEvents(data?.events);   // opzionale: testi riconosciuti come verifica/interrogazione
+    Analytics.labelEvents(data?.events);   // dati extra: testi riconosciuti come verifica/interrogazione
     const savedEventsScroll = preserveEventsScroll ? list.scrollTop : null;
     homeData = data;
     const today = localToday();

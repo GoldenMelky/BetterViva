@@ -1,6 +1,25 @@
 {
   "items": [
     {
+      "id": "2026-12-02-aule",
+      "type": "update",
+      "title": "Sai che ora puoi segnarti le aule?",
+      "subtitle": "Imposta l’aula di ogni ora nel tuo orario",
+      "date": "2026-12-02",
+      "format": "markdown",
+      "content": [
+        "## Segnati le aule",
+        "",
+        "Ora puoi vedere nell’orario l’aula in cui hai lezione ogni ora.",
+        "",
+        "1. Vai nelle **Impostazioni**.",
+        "2. Attiva **Cambio aula a ogni ora**.",
+        "3. Tocca **Configura l’orario** e inserisci l’aula accanto alle ore.",
+        "",
+        "Le aule potranno essere diverse da un’ora all’altra e restano salvate nel tuo orario."
+      ]
+    },
+    {
       "id": "2026-11-29",
       "type": "update",
       "title": "BetterViva si è aggiornata!",

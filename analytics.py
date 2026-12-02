@@ -157,59 +157,6 @@ def purge_texts(days: int = TEXT_RETENTION_DAYS) -> int:
     return removed
 
 
-# ---------- Pulizia dei testi ----------
-
-_EMAIL = re.compile(r"\S+@\S+\.\S+")
-_URL = re.compile(r"https?://\S+|www\.\S+")
-_LONG_NUMBER = re.compile(r"\d{5,}")
-_WORD = re.compile(r"[^\W\d_]+(?:['’][^\W\d_]+)*")
-_CTRL = re.compile(r"[\x00-\x1f\x7f]+")
-
-
-def clean_text(text: str, limit: int = 300) -> str | None:
-    """Toglie ciò che può identificare qualcuno e normalizza il testo di un evento.
-
-    - email, link e numeri lunghi (telefoni, codici) spariscono;
-    - le parole con la maiuscola iniziale che non aprono una frase (nomi propri di docenti,
-      studenti, autori, luoghi) diventano `[n]`;
-    - il resto è in minuscolo e con gli spazi ridotti.
-    Ritorna None se resta troppo poco per essere utile.
-    """
-    text = unicodedata.normalize("NFKC", text or "")
-    text = _CTRL.sub(" ", text)
-    text = _URL.sub(" ", _EMAIL.sub(" ", text))
-    text = _LONG_NUMBER.sub(" ", text)
-
-    def mask(match: re.Match) -> str:
-        word = match.group(0)
-        if not (word[0].isupper() and word[1:].islower()):
-            return word
-        before = text[:match.start()].rstrip(" \t\"'“”«»([")
-        if not before or before[-1] in ".!?:;\n-–—•*":
-            return word                      # inizio frase: può essere una parola comune
-        return "[n]"
-
-    masked = _WORD.sub(mask, text)
-    masked = re.sub(r"\s+", " ", masked).strip().lower()[:limit].strip()
-    return masked if sum(ch.isalpha() for ch in masked) >= 3 else None
-
-
-def clean_school(value: str | None) -> str | None:
-    value = re.sub(r"\s+", " ", _CTRL.sub(" ", unicodedata.normalize("NFKC", value or ""))).strip().upper()
-    return value[:100] if len(value) >= 3 else None
-
-
-def clean_subject(value: str) -> str | None:
-    value = re.sub(r"\s+", " ", _CTRL.sub(" ", unicodedata.normalize("NFKC", value or ""))).strip().upper()
-    return value[:60] if len(value) >= 2 else None
-
-
-def clean_renamed(value: str) -> str | None:
-    value = _LONG_NUMBER.sub(" ", _URL.sub(" ", _EMAIL.sub(" ", unicodedata.normalize("NFKC", value or ""))))
-    value = re.sub(r"\s+", " ", _CTRL.sub(" ", value)).strip()
-    return value[:40] if len(value) >= 2 else None
-
-
 # ---------- Scrittura ----------
 
 def allow(ip: str) -> bool:
@@ -260,21 +207,21 @@ def record(body: AnalyticsIn) -> None:
             for flag, name in ((ping.d, "daily"), (ping.w, "weekly"), (ping.m, "monthly")):
                 if flag:
                     _add_counter(con, day, hour, "ping", name, "", 1)
-            school = clean_school(ping.school) if ping.d else None
+            school = ping.school if ping.d else None
             if school:
                 con.execute(
                     "INSERT INTO school_daily (day, school, count) VALUES (?, ?, 1) "
                     "ON CONFLICT(day, school) DO UPDATE SET count = count + 1", (day, school))
             if ping.d:
                 for raw in dict.fromkeys(ping.subjects):
-                    name = clean_subject(raw)
+                    name = raw
                     if name:
                         con.execute(
                             "INSERT INTO subjects (name, count, last_month) VALUES (?, 1, ?) "
                             "ON CONFLICT(name) DO UPDATE SET count = count + 1, last_month = excluded.last_month",
                             (name, month))
         for item in body.labels:
-            text = clean_text(item.text)
+            text = item.text
             if not text:
                 continue
             con.execute(
@@ -283,7 +230,7 @@ def record(body: AnalyticsIn) -> None:
                 "DO UPDATE SET count = count + 1, last_month = excluded.last_month",
                 (text, item.detected or "", item.corrected or "", month, month))
         for item in body.renames:
-            original, renamed = clean_subject(item.original), clean_renamed(item.renamed)
+            original, renamed = item.original, item.renamed
             if original and renamed and renamed.upper() != original:
                 con.execute(
                     "INSERT INTO subject_renames (original, renamed, count, last_month) VALUES (?, ?, 1, ?) "

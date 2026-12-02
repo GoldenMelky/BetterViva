@@ -41,31 +41,18 @@ const Settings = (() => {
     return row;
   }
 
-  // Analitica anonima: base (attiva di default) e opzionale (testi e rinominazioni)
+  // Analitica anonima: attiva di default, disattivabile solo dalla Privacy
   function analyticsSection() {
     const prefs = Analytics.getPrefs();
-    const extraRow = switchRow("analytics-extra", "Condividi testi e nomi materia",
-      "Opzionale. Invia in modo anonimo i testi di verifiche e interrogazioni (ripuliti da nomi e dati personali) e i nomi delle materie rinominate.",
-      prefs.extra && prefs.base, (next) => {
-        Analytics.setExtra(next);
-        Analytics.feature("analytics_extra", next ? "on" : "off");
-      });
-    const extraSwitch = extraRow.querySelector(".settings-switch");
-    extraSwitch.disabled = !prefs.base;
-    const baseRow = switchRow("analytics-base", "Statistiche d’uso anonime",
-      "Quante persone usano l’app, a che ora, quali schermate e funzioni, scuola e nomi delle materie. Nessun dato è collegato al tuo account.",
+    const baseRow = switchRow("analytics-base", "Contribuisci a migliorare BetterViva",
+      "Condividi in modo anonimo statistiche d’uso, testo delle verifiche e interrogazioni riconosciute e nomi delle materie rinominate. Nessun dato viene collegato al tuo account.",
       prefs.base, (next) => {
         if (!next) { Analytics.feature("analytics_base_off"); Analytics.flush(); }
         Analytics.setBase(next);
         if (next) Analytics.feature("analytics_base_on");
-        extraSwitch.disabled = !next;
-        if (!next) {
-          Analytics.setExtra(false);
-          extraSwitch.setAttribute("aria-checked", "false");
-        }
       });
     const section = el("div", "settings-analytics");
-    section.append(el("p", "settings-average-label", "Privacy"), baseRow, extraRow);
+    section.append(el("p", "settings-average-label", "Privacy"), baseRow);
     return section;
   }
 

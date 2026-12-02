@@ -106,7 +106,7 @@ Ogni funzione che l'utente può usare **deve** registrare un evento con `Analyti
 5. **Anonimato (non negoziabile)**: nessun id utente/sessione, nessun IP o user agent, nessun legame tra dati diversi; `studentId` e i dati dell'account non devono mai arrivare ad `analytics.py`. I dati opzionali (testi eventi, materie rinominate) partono solo se `Analytics.getPrefs().extra` è attivo (già controllato in `labelEvents/correction/renames`): non aggirarlo.
 6. **Se aggiungi un tipo di dato** (nuova tabella o colonna): schema in `analytics.py`, sezione nella pagina admin (`admin.js`) e README (sezione Analitica). Una nuova funzione normale **non** richiede modifiche al server: i nomi sono validati per formato, non per elenco.
 7. `BUILD` in `analytics.js` va tenuto uguale al numero di `CACHE` in `sw.js` (`betterviva-vN` → `"vN"`).
-8. Il login usa `Analytics.setExtra()` con la casella `#analytics-optin` (opzionale, spenta di default); le due opzioni si cambiano anche in Impostazioni → Privacy. L'analitica di base è attiva di default e si disattiva solo da lì.
+8. L’analitica base e i dati extra sono attivi di default; Impostazioni → Privacy permette solo di disattivare l’analitica base, cosa che spegne anche i dati extra.
 
 ### G) Cambi ad autenticazione, cookie, CSP o rate limit
 Fermati e chiedi conferma: sono le parti più delicate (blocco IP di Spaggiari, credenziali cifrate nel browser).

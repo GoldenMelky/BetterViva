@@ -3,8 +3,8 @@
 /* Analitica anonima di BetterViva (vedi analytics.py e la sezione «Analitica» del README).
 
    - Niente id utente o di sessione: il server riceve solo contatori e dati senza chiave in comune.
-   - Due livelli: BASE (attiva di default, si disattiva in Impostazioni) e OPZIONALE ("extra",
-     scelta al login o in Impostazioni): testi degli eventi e nomi delle materie rinominate.
+   - Due livelli: BASE (attiva di default, si disattiva in Impostazioni) e DATI EXTRA
+     (attivi con la base): testi degli eventi e nomi delle materie rinominate.
    - Le preferenze e lo stato dei ping stanno in localStorage (sopravvivono al logout).
    - L'invio non passa da `api()`: non serve la sessione e un errore non deve mai vedersi.
 
@@ -26,7 +26,8 @@ const Analytics = (() => {
     try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage non disponibile */ }
   };
 
-  let prefs = read(PREFS_KEY, { base: true, extra: false });
+  const storedPrefs = read(PREFS_KEY, { base: true, extra: true });
+  let prefs = { base: !!storedPrefs.base, extra: true };
   const saved = read(STATE_KEY, { d: "", w: "", m: "", sent: [], renames: [] });
   const state = { d: saved.d, w: saved.w, m: saved.m };
   const sentTexts = new Set(Array.isArray(saved.sent) ? saved.sent : []);
@@ -41,7 +42,7 @@ const Analytics = (() => {
     ...state, sent: [...sentTexts].slice(-MAX_SENT), renames: [...sentRenames].slice(-500),
   });
   const baseOn = () => prefs.base && !blocked;
-  const extraOn = () => prefs.base && prefs.extra && !blocked;
+  const extraOn = () => prefs.base && !blocked;
   const today = () => {
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
@@ -153,7 +154,7 @@ const Analytics = (() => {
     persist();
   }
 
-  /* ---- Opzionale: testi degli eventi e rinominazioni ---- */
+  /* ---- Dati extra: testi degli eventi e rinominazioni ---- */
 
   // Eventi che l'app ha riconosciuto come verifica/interrogazione: una volta sola per evento
   function labelEvents(events) {
@@ -176,7 +177,7 @@ const Analytics = (() => {
   }
 
   // L'utente ha corretto il tipo di un evento (newKind: verifica | interrogazione | null = «non è una prova»).
-  // Il conteggio dell'errore è base; il testo viene inviato solo con il consenso opzionale.
+  // Il conteggio dell'errore è base; il testo viene inviato con i dati extra.
   function correction(e, newKind) {
     const detected = detectedKind(e);
     const corrected = newKind || "none";
@@ -209,11 +210,6 @@ const Analytics = (() => {
     write(PREFS_KEY, prefs);
     if (!on) { queue.clear(); clearTimeout(timer); timer = 0; }
   }
-  function setExtra(on) {
-    prefs = { ...prefs, extra: !!on };
-    write(PREFS_KEY, prefs);
-  }
-
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") {
       hiddenAt = Date.now();
@@ -225,5 +221,5 @@ const Analytics = (() => {
   });
   window.addEventListener("pagehide", () => flush(true));
 
-  return { track, screen, feature, error, apiError, open, start, labelEvents, correction, renames, flush, getPrefs, setBase, setExtra };
+  return { track, screen, feature, error, apiError, open, start, labelEvents, correction, renames, flush, getPrefs, setBase };
 })();

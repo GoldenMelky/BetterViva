@@ -71,7 +71,7 @@ Per migliorare l'esperienza e correggere bug BetterViva raccoglie statistiche d'
 - Scuola e nomi originali delle materie, ognuno in una tabella a sé.
 - Errori (accesso non riuscito, errori del server) e conteggi degli errori di riconoscimento di verifiche e interrogazioni corretti dall'utente, senza testo.
 
-**Opzionale (casella nel login o in Impostazioni → Privacy, spenta di default)**
+**Dati extra (attivi insieme alle statistiche d’uso, senza consenso separato)**
 - Testo degli eventi riconosciuti come verifica/interrogazione e di quelli corretti a mano, con ciò che aveva riconosciuto l'app: serve a migliorare il riconoscimento. Il server li ripulisce (email, link, numeri lunghi e nomi propri spariscono), li deduplica e li cancella dopo 180 giorni.
 - Nomi con cui le materie sono state rinominate (coppia originale → nuovo nome, senza legame con chi l'ha fatto).
 

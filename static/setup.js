@@ -721,7 +721,7 @@ const Setup = (() => {
     input.type = "text";
     input.maxLength = ROOM_MAX;
     input.value = rooms[key] || "";
-    input.placeholder = "Aula (es. 108, Lab info 4)";
+    input.placeholder = "Aula";
     input.autocomplete = "off";
     input.spellcheck = false;
     input.enterKeyHint = "done";
@@ -929,7 +929,7 @@ const Setup = (() => {
   }
 
   /* ---------- Salvataggio ---------- */
-  // Analitica: salvataggio riuscito e, solo con il consenso opzionale, le materie rinominate a mano
+  // Analitica: salvataggio riuscito e dati extra delle materie rinominate a mano
   function reportSaved(kind) {
     Analytics.feature(kind, mode);
     const pairs = subjects

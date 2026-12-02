@@ -1071,10 +1071,8 @@ $("login-form").addEventListener("submit", async (e) => {
       showUsernameHelp(username);
       throw new LoginError("Il codice utente non è nel formato corretto.");
     }
-    Analytics.setExtra($("analytics-optin").checked);   // consenso opzionale scelto nel form
     await postLogin(username, password);
     Analytics.feature("login", $("remember").checked ? "remember" : "no_remember");
-    Analytics.feature("analytics_optin", $("analytics-optin").checked ? "on" : "off");
     if ($("remember").checked) await saveCredentials(username, password);
     else await dbClear();
     const previousScope = await dbGet("api-cache-scope");

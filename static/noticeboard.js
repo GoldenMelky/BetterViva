@@ -229,25 +229,56 @@ const Noticeboard = (() => {
       || (needsSign && typeof saved.replSign === "boolean")
       || (needsFile && hasSavedFile);
 
-    const form = element("form", "noticeboard-response");
-    form.append(element("h3", "", answered ? "La tua risposta (modificabile)" : "Richiesta di risposta"));
+    // Sezione di risposta "in overlay": resta agganciata in basso alla scheda mentre si scorre l'avviso.
+    const dock = element("section", "noticeboard-dock");
+    dock.setAttribute("aria-label", "La tua risposta");
+    // toccare la sezione non deve far partire il trascinamento che chiude la scheda
+    dock.addEventListener("touchstart", (event) => event.stopPropagation(), { passive: true });
+    dock.append(element("h3", "noticeboard-dock-title", "La tua risposta"));
 
-    const yesNoField = (labelText, name, current, yesText, noText) => {
-      const label = element("label", "", labelText);
-      const choice = element("select", "noticeboard-reply-input");
-      choice.name = name;
-      choice.required = true;
-      const placeholder = element("option", "", "Seleziona una risposta");
-      placeholder.value = "";
-      choice.append(placeholder);
-      for (const [value, text] of [["true", yesText], ["false", noText]]) {
-        const option = element("option", "", text);
-        option.value = value;
-        choice.append(option);
+    // Riscontro basato solo sul reply restituito da ClasseViva.
+    const states = element("div", "noticeboard-states");
+    const state = (label, value, none) => {
+      const cls = typeof value === "boolean" ? (value ? "yes" : "no") : "pending";
+      states.append(element("p", `noticeboard-response-state ${cls}`, `${label}: ${yesNoLabel(value, none)}`));
+    };
+    if (needsSign) state("Firmato", saved.replSign, "Non ancora risposto");
+    if (needsJoin) state("Conferma", saved.replJoin, "Non ancora risposta");
+    if (needsFile && hasSavedFile) {
+      states.append(element("p", "noticeboard-response-state yes", "Allegato: inviato"));
+    }
+    if (states.childElementCount) dock.append(states);
+    if (selected.success) dock.append(element("p", "noticeboard-response-success", selected.success));
+
+    const form = element("form", "noticeboard-response");
+
+    // Scelta Sì/No con due pulsanti (verde/rosso); quello selezionato è evidenziato.
+    // Valore iniziale: true/false se già salvato da ClasseViva, null se non ancora risposto.
+    const choices = {};
+    const choiceField = (labelText, name, current) => {
+      choices[name] = typeof current === "boolean" ? current : null;
+      const group = element("div", "noticeboard-choice");
+      group.setAttribute("role", "group");
+      group.setAttribute("aria-label", labelText);
+      const options = [];
+      const refresh = () => options.forEach(([node, value]) => {
+        const on = choices[name] === value;
+        node.classList.toggle("selected", on);
+        node.setAttribute("aria-pressed", String(on));
+      });
+      for (const [value, text, cls] of [[true, "Sì", "yes"], [false, "No", "no"]]) {
+        const node = button(text, `noticeboard-choice-btn ${cls}`, () => {
+          if (selected?.submitting) return;
+          choices[name] = value;
+          refresh();
+        });
+        options.push([node, value]);
+        group.append(node);
       }
-      choice.value = typeof current === "boolean" ? String(current) : "";
-      label.append(choice);
-      form.append(label);
+      refresh();
+      const field = element("div", "noticeboard-field");
+      field.append(element("span", "", labelText), group);
+      form.append(field);
     };
 
     if (needsReply) {
@@ -260,7 +291,7 @@ const Noticeboard = (() => {
       label.append(textarea);
       form.append(label);
     }
-    if (needsJoin) yesNoField("Conferma", "join", saved.replJoin, "Confermo", "Non confermo");
+    if (needsJoin) choiceField("Conferma", "join", saved.replJoin);
     if (needsFile) {
       const label = element("label", "", hasSavedFile ? "Sostituisci il file allegato" : "Allega un file");
       const file = element("input", "noticeboard-reply-input");
@@ -270,7 +301,7 @@ const Noticeboard = (() => {
       label.append(file);
       form.append(label);
     }
-    if (needsSign) yesNoField("Firma", "sign", saved.replSign, "Firmo la comunicazione", "Non firmo");
+    if (needsSign) choiceField("Firma", "sign", saved.replSign);
 
     const status = element("p", "noticeboard-response-status");
     status.setAttribute("role", "status");
@@ -278,12 +309,21 @@ const Noticeboard = (() => {
     const submit = button(answered ? "Aggiorna" : "Invia", "noticeboard-submit", async (event) => {
       event.preventDefault();
       if (!form.reportValidity() || selected.submitting) return;
+      const missing = [
+        needsJoin && choices.join === null && "la conferma",
+        needsSign && choices.sign === null && "la firma",
+      ].filter(Boolean);
+      if (missing.length) {
+        status.classList.add("error");
+        status.textContent = `Seleziona Sì o No per ${missing.join(" e ")}.`;
+        return;
+      }
       const currentOperation = operation;
       const scope = selected.scope;
       const payload = {};
       if (needsReply) payload.text = form.elements.text.value.trim();
-      if (needsJoin) payload.join = form.elements.join.value === "true";
-      if (needsSign) payload.sign = form.elements.sign.value === "true";
+      if (needsJoin) payload.join = choices.join;
+      if (needsSign) payload.sign = choices.sign;
       selected.submitting = true;
       submit.disabled = true;
       status.classList.remove("error");
@@ -342,7 +382,8 @@ const Noticeboard = (() => {
       }
     });
     form.append(submit);
-    detail.append(form);
+    dock.append(form);
+    detail.append(dock);
   }
 
   function renderDetailNodes() {
@@ -359,21 +400,7 @@ const Noticeboard = (() => {
       typeof text === "string" ? text : textValue(text)));
     if (selected.loading) detail.append(createSpinner("noticeboard-loading"));
     if (selected.error) detail.append(element("p", "noticeboard-error", selected.error));
-    if (selected.success) detail.append(element("p", "noticeboard-response-success", selected.success));
-    if (selected.fresh) {
-      // Riscontro basato solo sul reply restituito da ClasseViva.
-      const reply = selected.content?.reply || {};
-      const state = (label, value, none) => {
-        const cls = typeof value === "boolean" ? (value ? "yes" : "no") : "pending";
-        detail.append(element("p", `noticeboard-response-state ${cls}`, `${label}: ${yesNoLabel(value, none)}`));
-      };
-      if (isRequired(selected.item, "needSign")) state("Firmato", reply.replSign, "Non ancora risposto");
-      if (isRequired(selected.item, "needJoin")) state("Conferma", reply.replJoin, "Non ancora risposta");
-      if (isRequired(selected.item, "needFile") && reply.replFile) {
-        detail.append(element("p", "noticeboard-response-state yes", "Allegato: inviato"));
-      }
-    }
-    if (selected.content?.reply?.replText) {
+    if (selected.content?.reply?.replText && !isRequired(selected.item, "needReply")) {
       detail.append(element("h2", "noticeboard-reply-title", "La tua risposta"));
       detail.append(element("div", "noticeboard-detail-text", selected.content.reply.replText));
     }

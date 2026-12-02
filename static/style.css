@@ -1256,9 +1256,8 @@ body.sheet-open { overflow: hidden; }
 .noticeboard-reply-title, .noticeboard-attachments h2 {
   margin: 22px 0 10px; font-size: 1rem; font-weight: 600;
 }
-.noticeboard-response { display: flex; flex-direction: column; gap: 12px; margin-top: 24px; }
-.noticeboard-response h3 { margin: 0; font-size: 1rem; font-weight: 600; }
-.noticeboard-response > label { display: flex; flex-direction: column; gap: 7px; color: var(--soft); }
+.noticeboard-response { display: flex; flex-direction: column; gap: 12px; }
+.noticeboard-response > label, .noticeboard-response > .noticeboard-field { display: flex; flex-direction: column; gap: 7px; color: var(--soft); }
 .noticeboard-reply-input {
   width: 100%; min-height: 42px; padding: 10px 12px; border: 1px solid var(--line);
   border-radius: 12px; color: var(--text); background: var(--bg); font: inherit;
@@ -1266,13 +1265,35 @@ body.sheet-open { overflow: hidden; }
 textarea.noticeboard-reply-input { min-height: 100px; resize: vertical; }
 .noticeboard-sign-confirm { flex-direction: row !important; align-items: center; }
 .noticeboard-sign-confirm input { accent-color: var(--red); }
+.noticeboard-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.noticeboard-choice-btn {
+  min-height: 44px; padding: 10px 16px; border: 2px solid var(--c); border-radius: 12px;
+  color: var(--c); background: transparent; font: inherit; font-weight: 600; cursor: pointer;
+  opacity: .7; transition: background-color .15s, color .15s, opacity .15s;
+}
+.noticeboard-choice-btn.yes { --c: var(--success); }
+.noticeboard-choice-btn.no { --c: var(--error); }
+.noticeboard-choice-btn.selected { color: #111; background: var(--c); opacity: 1; }
 .noticeboard-response-status { min-height: 1.2em; margin: 0; color: var(--error); font-size: .85rem; }
 .noticeboard-response-status:not(.error) { color: var(--soft); }
-.noticeboard-response-success { color: #b6f0ae; }
-.noticeboard-response-state { margin: 10px 0 0; font-size: .9rem; font-weight: 600; }
-.noticeboard-response-state.yes { color: #b6f0ae; }
+.noticeboard-response-success { margin: 0 0 10px; text-align: center; color: var(--success); font-size: .9rem; }
+.noticeboard-states { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 0 0 14px; }
+.noticeboard-response-state {
+  margin: 0; padding: 8px 22px; border: 2px solid currentColor; border-radius: 999px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  font-size: 1.25rem; font-weight: 700; line-height: 1.2; text-align: center;
+}
+.noticeboard-response-state.yes { color: var(--success); }
 .noticeboard-response-state.no { color: var(--error); }
-.noticeboard-response-state.pending { color: var(--soft); }
+.noticeboard-response-state.pending { color: var(--soft); font-size: 1.05rem; }
+.sheet-body:has(.noticeboard-dock), .noticeboard-detail:has(.noticeboard-dock) { padding-bottom: 0; }
+.noticeboard-dock {
+  position: sticky; bottom: 0; z-index: 2; max-height: 50vh; overflow-y: auto; overscroll-behavior: contain;
+  margin: 24px -24px 0; padding: 14px 24px 18px; background: var(--card);
+  border-top: 1px solid var(--line); box-shadow: 0 -14px 22px -10px rgba(0, 0, 0, .6);
+}
+.noticeboard-dock-title { margin: 0 0 12px; text-align: center; font-size: 1rem; font-weight: 600; }
+.noticeboard-dock textarea.noticeboard-reply-input { min-height: 72px; }
 .noticeboard-submit {
   min-height: 42px; padding: 10px 16px; border: 0; border-radius: 999px;
   color: var(--text); background: var(--red); font: inherit; cursor: pointer;
@@ -2482,6 +2503,7 @@ body.auth-flow > main {
   }
   .sheet-backdrop.open .sheet { opacity: 1; transform: none; }
   .sheet-handle { padding: 10px 0 2px; }
+  .noticeboard-dock { border-radius: 0 0 28px 28px; }
   .notifications-dialog { width: min(100% - 48px, 560px); }
 }
 
@@ -2648,6 +2670,4 @@ body.auth-flow > main {
 
 /* Analitica */
 .login-analytics-note { margin: -4px 0 0; font-size: 11px; opacity: .75; }
-#view-login .remember-login:has(#analytics-optin) { align-items: flex-start; }
-#view-login #analytics-optin { margin-top: 2px; }
 .settings-analytics { margin-top: 24px; }
