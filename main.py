@@ -1217,12 +1217,12 @@ def admin_asset(name: str, request: Request):
 
 @app.get("/admin/api/texts", include_in_schema=False)
 def admin_texts(request: Request, filter: str = Query("all", max_length=12), q: str = Query("", max_length=60),
-                format: str = Query("json", pattern="^(json|csv)$")):
+                source: str = Query("all", max_length=16), format: str = Query("json", pattern="^(json|csv)$")):
     analytics.admin_auth(request)
     if format == "csv":
-        return PlainTextResponse(analytics.texts_csv(filter, q), media_type="text/csv; charset=utf-8",
+        return PlainTextResponse(analytics.texts_csv(filter, q, source), media_type="text/csv; charset=utf-8",
                                  headers={"Content-Disposition": 'attachment; filename="testi.csv"'})
-    return analytics.texts(filter, q)
+    return analytics.texts(filter, q, 200, source)
 
 
 @app.get("/admin/api/subjects", include_in_schema=False)

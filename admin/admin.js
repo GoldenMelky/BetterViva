@@ -158,6 +158,7 @@
     return t;
   }
   const tag = (value) => el("span", `tag ${value || ""}`, value || "—");
+  const SOURCE_NAMES = { agenda: "agenda", homework: "compiti", "agenda+homework": "agenda + compiti" };
 
   function heatmap(matrix) {
     const max = Math.max(1, ...matrix.flat());
@@ -241,13 +242,18 @@
         ["fp", "Falsi positivi"], ["fn", "Falsi negativi"], ["swap", "Tipo cambiato"]]) {
         const option = el("option", "", label); option.value = value; filter.append(option);
       }
+      const source = el("select");
+      for (const [value, label] of [["all", "Tutte le fonti"], ["agenda", "Solo agenda"], ["homework", "Solo compiti"],
+        ["agenda+homework", "Agenda e compiti"], ["unknown", "Fonte sconosciuta"]]) {
+        const option = el("option", "", label); option.value = value; source.append(option);
+      }
       const search = el("input"); search.type = "search"; search.placeholder = "Cerca nel testo"; search.maxLength = 60;
       const csv = el("a", "btn", "Esporta CSV");
       const results = el("div");
       const summary = el("div", "grid");
       const matrixBox = el("div");
       async function load() {
-        const query = `filter=${filter.value}&q=${encodeURIComponent(search.value)}`;
+        const query = `filter=${filter.value}&source=${source.value}&q=${encodeURIComponent(search.value)}`;
         csv.href = `/admin/api/texts?${query}&format=csv`;
         const data = await get(`texts?${query}`);
         const s = data.summary;
@@ -260,14 +266,15 @@
           kinds.map((d) => [d === "none" ? "non rilevato" : d, ...kinds.map((k) => num(data.matrix[d]?.[k] || 0))]), [1, 2, 3]),
           el("p", "note", "La precisione è una stima ottimistica: gli utenti correggono solo una parte degli errori."));
         results.replaceChildren(data.rows.length
-          ? table(["Testo (ripulito)", "Rilevato", "Corretto", "Volte", "Mese"], data.rows.map((r) =>
-            [r.text, tag(r.detected), tag(r.corrected), r.count, r.last_month]), [3])
+          ? table(["Testo (ripulito)", "Rilevato", "Corretto", "Fonte", "Volte", "Mese"], data.rows.map((r) =>
+            [r.text, tag(r.detected), tag(r.corrected), SOURCE_NAMES[r.source] || "—", r.count, r.last_month]), [4])
           : el("p", "empty", "Nessun testo."));
       }
       let timer = 0;
       filter.addEventListener("change", load);
+      source.addEventListener("change", load);
       search.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(load, 300); });
-      toolbar.append(filter, search, csv);
+      toolbar.append(filter, source, search, csv);
       await load();
       return [summary, panel("Matrice di confusione (solo correzioni)", matrixBox), panel("Testi", toolbar, results)];
     },

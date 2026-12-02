@@ -47,6 +47,7 @@ VALUE_RE = re.compile(r"^[A-Za-z0-9_ .:/+\-]{0,40}$")
 MAX_NAMES_PER_KIND = 400           # nomi distinti per tipo: argine contro invii falsati
 MAX_VALUES_PER_NAME = 120
 LABEL_KINDS = ("verifica", "interrogazione", "none")   # "none" = non è una prova
+LABEL_SOURCES = ("agenda", "homework", "agenda+homework")   # da dove arriva il testo dell'evento
 RATE_LIMIT = 120                   # richieste per IP al minuto (solo in RAM, mai su disco)
 
 SCHEMA = """
@@ -72,10 +73,11 @@ CREATE TABLE IF NOT EXISTS subject_renames (
     PRIMARY KEY (original, renamed)
 ) WITHOUT ROWID;
 -- detected: cosa ha riconosciuto l'app ('' = sconosciuto); corrected: scelta dell'utente ('' = nessuna correzione)
+-- source: 'agenda', 'homework' o 'agenda+homework' ('' = sconosciuta, righe precedenti alla colonna)
 CREATE TABLE IF NOT EXISTS labeled_texts (
-    text TEXT NOT NULL, detected TEXT NOT NULL, corrected TEXT NOT NULL,
+    text TEXT NOT NULL, detected TEXT NOT NULL, corrected TEXT NOT NULL, source TEXT NOT NULL DEFAULT '',
     count INTEGER NOT NULL, first_month TEXT NOT NULL, last_month TEXT NOT NULL,
-    PRIMARY KEY (text, detected, corrected)
+    PRIMARY KEY (text, detected, corrected, source)
 ) WITHOUT ROWID;
 """
 
@@ -106,6 +108,7 @@ class LabelIn(BaseModel):
     text: str = Field(max_length=600)
     detected: Literal["verifica", "interrogazione", "none"] | None = None
     corrected: Literal["verifica", "interrogazione", "none"] | None = None
+    source: Literal["agenda", "homework", "agenda+homework"] | None = None
 
 
 class RenameIn(BaseModel):
@@ -136,10 +139,23 @@ def connect():
         con.close()
 
 
+def _migrate_labeled_texts(con: sqlite3.Connection) -> None:
+    """Database creato prima della colonna `source`: la chiave primaria cambia, quindi si ricrea la tabella."""
+    columns = [row[1] for row in con.execute("PRAGMA table_info(labeled_texts)")]
+    if columns and "source" not in columns:
+        con.execute("ALTER TABLE labeled_texts RENAME TO labeled_texts_old")
+
+
 def init_db() -> None:
     with connect() as con:
         con.execute("PRAGMA journal_mode = WAL")
+        _migrate_labeled_texts(con)
         con.executescript(SCHEMA)
+        if con.execute("SELECT 1 FROM sqlite_master WHERE name = 'labeled_texts_old'").fetchone():
+            con.execute(
+                "INSERT INTO labeled_texts (text, detected, corrected, source, count, first_month, last_month) "
+                "SELECT text, detected, corrected, '', count, first_month, last_month FROM labeled_texts_old")
+            con.execute("DROP TABLE labeled_texts_old")
     purge_texts()
 
 
@@ -225,10 +241,10 @@ def record(body: AnalyticsIn) -> None:
             if not text:
                 continue
             con.execute(
-                "INSERT INTO labeled_texts (text, detected, corrected, count, first_month, last_month) "
-                "VALUES (?, ?, ?, 1, ?, ?) ON CONFLICT(text, detected, corrected) "
+                "INSERT INTO labeled_texts (text, detected, corrected, source, count, first_month, last_month) "
+                "VALUES (?, ?, ?, ?, 1, ?, ?) ON CONFLICT(text, detected, corrected, source) "
                 "DO UPDATE SET count = count + 1, last_month = excluded.last_month",
-                (text, item.detected or "", item.corrected or "", month, month))
+                (text, item.detected or "", item.corrected or "", item.source or "", month, month))
         for item in body.renames:
             original, renamed = item.original, item.renamed
             if original and renamed and renamed.upper() != original:
@@ -402,8 +418,11 @@ def features(start: str | None, end: str | None) -> dict:
     return _ranking("feature_used", start, end, with_values=True, trend=5)
 
 
-def texts(filter_: str = "all", q: str = "", limit: int = 200) -> dict:
-    """Testi etichettati. filter_: all | corrected | fp (falsi positivi) | fn (falsi negativi) | swap | detected."""
+def texts(filter_: str = "all", q: str = "", limit: int = 200, source: str = "all") -> dict:
+    """Testi etichettati. filter_: all | corrected | fp (falsi positivi) | fn (falsi negativi) | swap | detected.
+
+    source: all | agenda | homework | agenda+homework | unknown (righe senza fonte).
+    """
     conditions = {
         "all": "1=1", "corrected": "corrected != ''", "detected": "corrected = '' AND detected IN ('verifica','interrogazione')",
         "fp": "detected IN ('verifica','interrogazione') AND corrected = 'none'",
@@ -412,12 +431,17 @@ def texts(filter_: str = "all", q: str = "", limit: int = 200) -> dict:
     }
     where = conditions.get(filter_, conditions["all"])
     args: list = []
+    if source in LABEL_SOURCES:
+        where += " AND source = ?"
+        args.append(source)
+    elif source == "unknown":
+        where += " AND source = ''"
     if q.strip():
         where += " AND text LIKE ? ESCAPE '\\'"
         args.append("%" + q.strip().lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%")
     with connect() as con:
         rows = con.execute(
-            f"SELECT text, detected, corrected, count, last_month FROM labeled_texts WHERE {where} "
+            f"SELECT text, detected, corrected, source, count, last_month FROM labeled_texts WHERE {where} "
             "ORDER BY count DESC, last_month DESC LIMIT ?", (*args, max(1, min(limit, 1000)))).fetchall()
         matrix: dict[str, dict[str, int]] = {}
         for detected, corrected, total in con.execute(
@@ -430,7 +454,8 @@ def texts(filter_: str = "all", q: str = "", limit: int = 200) -> dict:
     missed = sum(matrix.get("none", {}).get(k, 0) for k in ("verifica", "interrogazione"))
     swapped = sum(matrix.get(a, {}).get(b, 0) for a, b in (("verifica", "interrogazione"), ("interrogazione", "verifica")))
     return {
-        "rows": [{"text": t, "detected": d, "corrected": c, "count": n, "last_month": m} for t, d, c, n, m in rows],
+        "rows": [{"text": t, "detected": d, "corrected": c, "source": s, "count": n, "last_month": m}
+                 for t, d, c, s, n, m in rows],
         "matrix": matrix,
         "summary": {
             "detected_seen": int(seen), "false_positives": wrong, "false_negatives": missed, "swaps": swapped,
@@ -440,12 +465,12 @@ def texts(filter_: str = "all", q: str = "", limit: int = 200) -> dict:
     }
 
 
-def texts_csv(filter_: str = "all", q: str = "") -> str:
+def texts_csv(filter_: str = "all", q: str = "", source: str = "all") -> str:
     out = io.StringIO()
     writer = csv.writer(out)
-    writer.writerow(["testo", "rilevato", "corretto", "conteggio", "ultimo_mese"])
-    for row in texts(filter_, q, 1000)["rows"]:
-        writer.writerow([row["text"], row["detected"], row["corrected"], row["count"], row["last_month"]])
+    writer.writerow(["testo", "rilevato", "corretto", "fonte", "conteggio", "ultimo_mese"])
+    for row in texts(filter_, q, 1000, source)["rows"]:
+        writer.writerow([row["text"], row["detected"], row["corrected"], row["source"], row["count"], row["last_month"]])
     return out.getvalue()
 
 

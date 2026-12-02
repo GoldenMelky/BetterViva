@@ -156,6 +156,12 @@ const Analytics = (() => {
 
   /* ---- Dati extra: testi degli eventi e rinominazioni ---- */
 
+  // Da dove arriva l'evento: "agenda", "homework" o "agenda+homework" (undefined se non si sa)
+  function sourceOf(e) {
+    const list = Array.isArray(e.source) ? e.source.filter((s) => s === "agenda" || s === "homework").sort() : [];
+    return list.length ? list.join("+") : undefined;
+  }
+
   // Eventi che l'app ha riconosciuto come verifica/interrogazione: una volta sola per evento
   function labelEvents(events) {
     if (!extraOn() || !Array.isArray(events)) return;
@@ -163,7 +169,7 @@ const Analytics = (() => {
       .filter((e) => e && e.id && e.kind && !e.manual && e.text && !sentTexts.has(e.id))
       .slice(0, 100);
     if (!fresh.length) return;
-    send({ labels: fresh.map((e) => ({ text: e.text.slice(0, 600), detected: e.kind })) }).then((ok) => {
+    send({ labels: fresh.map((e) => ({ text: e.text.slice(0, 600), detected: e.kind, source: sourceOf(e) })) }).then((ok) => {
       if (!ok) return;
       for (const e of fresh) sentTexts.add(e.id);
       persist();
@@ -187,7 +193,7 @@ const Analytics = (() => {
     else if (detected === "none" && positive(corrected)) error("classify_false_negative");
     else if (positive(detected) && positive(corrected) && detected !== corrected) error("classify_swap");
     if (extraOn() && e.text) {
-      send({ labels: [{ text: e.text.slice(0, 600), detected: detected === null ? undefined : detected, corrected }] });
+      send({ labels: [{ text: e.text.slice(0, 600), detected: detected === null ? undefined : detected, corrected, source: sourceOf(e) }] });
     }
   }
 
