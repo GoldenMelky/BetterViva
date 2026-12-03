@@ -282,7 +282,7 @@ const Subjects = (() => {
         const payloads = await Promise.all(responses.map(async (response, index) => {
           if (!response.ok) {
             const body = await response.json().catch(() => ({}));
-            throw new Error(body.detail || `Impossibile caricare ${paths[index]}.`);
+            throw new Error(body.detail || "Impossibile caricare le materie. Controlla la connessione e riprova.");
           }
           return response.json();
         }));

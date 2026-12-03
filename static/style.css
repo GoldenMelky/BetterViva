@@ -15,7 +15,7 @@
   --red-low: #8c1610;
   --red-rgb: 229 56 44;
   --muted: #b79c9e;
-  --dim: #7d6466;
+  --dim: #957b7d;               /* 4.5:1 anche su --surface-2 */
   --soft: #e9dcdc;
   --text: #f6eeee;
   --error: #ff7b70;
@@ -2446,7 +2446,7 @@ body.auth-flow > main {
   --card: color-mix(in srgb, var(--red-low) 12%, #0b0b0b);
   --surface-2: color-mix(in srgb, var(--red-low) 17%, #0d0d0d);
   --muted: color-mix(in srgb, var(--red) 12%, #a9a9a9);
-  --dim: color-mix(in srgb, var(--red) 12%, #6f6f6f);
+  --dim: color-mix(in srgb, var(--red) 12%, #8a8a8a);
   --soft: color-mix(in srgb, var(--red) 8%, #e6e6e6);
   --text: color-mix(in srgb, var(--red) 5%, #f6f6f6);
 }
@@ -2457,7 +2457,7 @@ body.auth-flow > main {
   --surface-2: color-mix(in srgb, var(--red) 8%, #fff);
   --line: rgba(0, 0, 0, .09);
   --muted: color-mix(in srgb, var(--red-low) 18%, #6b6565);
-  --dim: color-mix(in srgb, var(--red-low) 14%, #9b9595);
+  --dim: color-mix(in srgb, var(--red-low) 14%, #736d6d);
   --soft: color-mix(in srgb, var(--red-low) 14%, #433d3d);
   --text: color-mix(in srgb, var(--red-low) 10%, #181414);
   --error: #c4251c;
@@ -2743,3 +2743,147 @@ body.auth-flow > main {
   outline: 2px solid var(--red-hi); outline-offset: 2px;
 }
 .manual-event-type-tab:focus-visible, .manual-event-day:focus-visible { outline: 2px solid var(--red-hi); outline-offset: 2px; }
+
+/* Coerenza tra le pagine — 1. Scala di base
+   Raggi, testo, spazi e movimento condivisi da tutte le viste. Le regole più sotto
+   (sezioni 2-4) li usano per allineare le pagine senza toccare le regole originali. */
+:root {
+  --r-sm: 12px;          /* campi, chip quadrati, pulsanti secondari */
+  --r-md: 16px;          /* card interne, selettori a schede */
+  --r-lg: 18px;          /* card delle liste */
+  --r-pill: 999px;
+  --fs-2xs: .68rem;      /* contatori, etichette di stato */
+  --fs-xs: .76rem;       /* meta, didascalie, chip */
+  --fs-sm: .88rem;       /* testo secondario */
+  --fs-md: 1rem;         /* testo e titoli delle card */
+  --fs-lg: 1.15rem;
+  --fs-xl: 1.35rem;      /* titolo della vista */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px;
+  --fab-clearance: calc(96px + env(safe-area-inset-bottom, 0px));   /* spazio sotto le liste per il pulsante del menu */
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --dur-fast: .16s;
+  accent-color: var(--red);
+  caret-color: var(--red-hi);
+}
+/* i pulsanti e i campi non ereditano il font: senza questo le card-pulsante usavano Arial */
+button, input, select, textarea { font-family: inherit; }
+button { color: inherit; }
+::selection { background: rgb(var(--red-rgb) / .38); color: var(--text); }
+:root[data-theme="light"] ::selection { background: rgb(var(--red-rgb) / .22); }
+
+/* Coerenza tra le pagine — 2. Struttura della pagina
+   Tutte le viste: barra (home/indietro + titolo), strumenti (ricerca, chip, schede), lista.
+   Stesso spazio sotto l'ultima card, così il pulsante del menu non la copre. */
+#view-noticeboard, #view-notes, #view-settings { padding-bottom: var(--fab-clearance); }
+#view-grades, #view-subjects { padding-bottom: var(--fab-clearance); }
+
+/* Impostazioni: i nomi dei gruppi ("Tema", "Media generale") pesano più dei sottogruppi ("Aspetto") */
+.settings-average-label, .settings-switch-label { font-size: var(--fs-md); font-weight: 600; }
+.theme-section h2 { margin: 0; color: var(--soft); font-size: var(--fs-sm); font-weight: 600; }
+.theme-section > span { font-size: var(--fs-xs); }
+
+/* Coerenza tra le pagine — 3. Componenti condivisi */
+
+/* Liste: stesso passo tra le card in ogni vista */
+.subjects-list, .noticeboard-list, .absence-list, .grade-subject-list, .grade-list { gap: 10px; }
+
+/* Card delle liste: stesso raggio, bordo e titolo */
+.subject-list-card, .noticeboard-card, .absence-card, .grade-subject-row, .grade-row, .grade-kind {
+  border-radius: var(--r-lg);
+}
+.grade-row { border: 1px solid var(--line); }
+.noticeboard-card-title, .absence-card-heading h2, .subject-list-name, .grade-subject-name {
+  font-size: var(--fs-md); font-weight: 600; line-height: 1.3;
+}
+.noticeboard-card-meta, .subject-list-teacher, .grade-subject-count, .absence-meta, .grade-row-meta,
+.subject-timeline-type, .notification-event-date {
+  font-size: var(--fs-xs);
+}
+
+/* Ricerca: stesso campo in Materie e Bacheca. 16px evita lo zoom di iOS quando il campo prende il focus */
+.subjects-search, .noticeboard-search-input {
+  height: 46px; margin: 0 0 14px; padding: 0 15px;
+  border: 1px solid var(--line); border-radius: var(--r-md);
+  color: var(--text); background: var(--card); font-size: 16px;
+}
+.subjects-search::placeholder, .noticeboard-search-input::placeholder { color: var(--muted); }
+.subjects-search:focus-visible, .noticeboard-search-input:focus-visible { outline: 2px solid var(--red-hi); outline-offset: 2px; }
+/* tutti i campi di testo: niente zoom su iPhone */
+input:not([type=checkbox]):not([type=radio]), select, textarea { font-size: max(16px, 1em); }
+
+/* Chip filtro: Materie usa lo stesso chip di Assenze e Note */
+.subject-filter {
+  display: inline-flex; align-items: center; min-height: 38px; padding: 0 12px;
+  border-radius: var(--r-pill); color: var(--muted); font-size: var(--fs-xs); font-weight: 600;
+}
+.subject-filter.active {
+  border-color: var(--red); color: var(--red-hi);
+  background: color-mix(in srgb, var(--red) 16%, var(--card));
+}
+.grade-calculator-chip.active {
+  border-color: var(--red); color: var(--red-hi);
+  background: color-mix(in srgb, var(--red) 16%, var(--card));
+}
+:root[data-theme="light"] :is(.subject-filter.active, .grade-calculator-chip.active) { color: var(--red-mid); }
+
+/* Pulsanti "Riprova" e azioni primarie nelle viste: stessa forma e altezza */
+.grade-retry, .grade-back, .subject-retry, .noticeboard-retry, .absence-retry {
+  min-height: 44px; padding: 10px 20px; border-radius: var(--r-pill); font-weight: 600;
+}
+
+/* Tocco: risposta immediata alla pressione, niente doppio tocco per lo zoom né selezione del testo */
+button, [role="button"], .chk, .labbox {
+  touch-action: manipulation;
+  -webkit-user-select: none; user-select: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .subject-list-card, .noticeboard-card, .absence-card, .grade-subject-row, .grade-row,
+  .notification-item, .subject-filter, .absence-chip, .notes-chip, .grade-calculator-chip {
+    transition: transform var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out),
+                background-color var(--dur-fast) var(--ease-out);
+  }
+  :is(button.subject-list-card, button.noticeboard-card, button.grade-subject-row, button.grade-row, button.notification-item):active {
+    transform: scale(.98);
+  }
+  :is(.subject-filter, .absence-chip, .notes-chip, .grade-calculator-chip):active { transform: scale(.96); }
+}
+/* l'hover resta solo dove c'è un puntatore vero: su touch restava "acceso" dopo il tocco */
+.subject-list-card:hover { border-color: var(--line); }
+.notification-dismiss:hover { color: var(--muted); background: var(--surface-2); }
+.notification-dismiss:focus-visible { color: var(--text); background: var(--line); }
+.install-prompt-never:hover { color: var(--muted); }
+@media (hover: hover) and (pointer: fine) {
+  .subject-list-card:hover { border-color: color-mix(in srgb, var(--subject-accent) 50%, transparent); }
+  :is(.noticeboard-card, .grade-subject-row, .grade-row, .absence-card):hover { border-color: color-mix(in srgb, var(--red) 35%, var(--line)); }
+  .notification-dismiss:hover { color: var(--text); background: var(--line); }
+  .install-prompt-never:hover { color: var(--soft); }
+}
+
+/* Coerenza tra le pagine — 4. Stati: caricamento, vuoto, errore
+   Stessa posizione, dimensione e colore in ogni vista; gli errori usano sempre --error. */
+.grade-empty, .grade-loading, .grade-error,
+.subject-empty, .subject-loading, .subject-error,
+.noticeboard-empty, .noticeboard-loading, .noticeboard-error,
+.absence-empty, .absence-error, .notifications-empty {
+  margin: var(--sp-6) auto var(--sp-3); max-width: 34ch;
+  color: var(--soft); font-size: var(--fs-sm); line-height: 1.45; text-align: center; text-wrap: pretty;
+}
+.grade-error, .subject-error, .noticeboard-error, .absence-error { color: var(--error); }
+.grade-loading, .subject-loading, .noticeboard-loading { display: block; }
+.grade-retry, .subject-retry, .noticeboard-retry, .absence-retry { display: block; margin: 0 auto; }
+
+/* Tema chiaro: chip e stati delle assenze/note avevano colori fissi pensati per il fondo scuro */
+:root[data-theme="light"] :is(.absence-chip.type-all, .notes-chip.group-all) { --chip: var(--text); }
+:root[data-theme="light"] .absence-chip.type-0, :root[data-theme="light"] .notes-chip.group-disciplinary { --chip: #c4251c; }
+:root[data-theme="light"] .absence-chip.type-1, :root[data-theme="light"] .notes-chip.group-annotations { --chip: #9a5b00; }
+:root[data-theme="light"] .absence-chip.type-2 { --chip: #7a3fb8; }
+:root[data-theme="light"] :is(.absence-chip-count, .notes-chip-count) { background: rgba(0, 0, 0, .06); }
+:root[data-theme="light"] .absence-status.justified { color: #17805a; background: rgba(23, 128, 90, .12); }
+:root[data-theme="light"] .absence-status.pending { color: #0b6a9e; background: rgba(11, 106, 158, .1); }
+:root[data-theme="light"] :is(.absence-status.rejected, .absence-status.todo) { color: #b4231a; background: rgba(196, 37, 28, .1); }
+:root[data-theme="light"] .absence-status.submitted { color: var(--soft); background: rgba(0, 0, 0, .05); }
+:root[data-theme="light"] :is(.absence-rejection, .absence-form-rejection, .absence-retry) { color: #b4231a; }
+:root[data-theme="light"] .noticeboard-read { color: #2f7a12; }
+/* testo troppo piccolo per essere letto: minimo 11px */
+.beta-badge { font-size: .7rem; }
+.feedback-hint-hint { font-size: var(--fs-2xs); }
