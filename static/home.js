@@ -419,14 +419,15 @@ const Home = (() => {
     const requestedSelection = selectedDate || currentSelection;
     let selected = requestedSelection < yearStart || requestedSelection > yearEnd
       ? shiftDate(today, startDay()) : requestedSelection;
-    // Alla prima render (nessuna selezione esplicita), se cade su un weekend
-    // avanza al primo giorno con lezioni nell'orario.
+    // Alla prima render cerca il primo giorno con lezioni, senza saltare i giorni del weekend già configurati.
     if (!items.length && !selectedDate) {
       let day = selected;
-      const wd = (day.getDay() + 6) % 7;               // 0=lun … 6=dom
-      if (wd >= 5) day = shiftDate(day, 7 - wd);       // sab -> +2, dom -> +1
       for (let i = 0; i < 7 && lessonsOf(tt, day).length === 0; i++) day = shiftDate(day, 1);
       if (lessonsOf(tt, day).length && day <= yearEnd) selected = day;
+      else {
+        const wd = (selected.getDay() + 6) % 7;       // 0=lun … 6=dom
+        if (wd >= 5) selected = shiftDate(selected, 7 - wd);
+      }
     }
     const keep = Math.max(0, Math.min(visibleDays - 1, dayOffset(windowStart, selected)));
     sel.replaceChildren(); panels.replaceChildren(); list.replaceChildren();

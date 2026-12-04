@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS event_overrides (
     updated_at TEXT NOT NULL,
     PRIMARY KEY (username, event_id)
 );
--- Compiti segnati come svolti: l'id evento è quello calcolato da events.py.
+-- Stato locale solo per eventi senza un marcatore nativo ClasseViva (agenda/manuali).
 CREATE TABLE IF NOT EXISTS event_done (
     username   TEXT NOT NULL REFERENCES users(username) ON DELETE CASCADE,
     event_id   TEXT NOT NULL,
@@ -176,7 +176,7 @@ def get_done_events(username: str) -> set[str]:
 
 
 def set_event_done(username: str, event_id: str, done: bool) -> None:
-    """Segna (done=True) o toglie (done=False) un evento come svolto."""
+    """Salva lo stato locale degli eventi che non hanno un marcatore nativo."""
     with connect() as con:
         if not done:
             con.execute("DELETE FROM event_done WHERE username = ? AND event_id = ?", (username, event_id))

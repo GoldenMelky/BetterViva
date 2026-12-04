@@ -91,6 +91,16 @@ def _norm(text: str) -> str:
     return re.sub(r"\s+", " ", text or "").strip().lower()
 
 
+def _homework_id(item: dict) -> int | None:
+    value = item.get("evtId")
+    if isinstance(value, int) and not isinstance(value, bool) and value > 0:
+        return value
+    if isinstance(value, str) and re.fullmatch(r"[0-9]{1,30}", value):
+        parsed = int(value)
+        return parsed or None
+    return None
+
+
 def _event(item: dict, day: str, source: str, subjects: dict, resolve, names: dict[int, str]) -> dict:
     subject_id = resolve(item, day)
     raw_subject = (item.get("subjectDesc") or item.get("authorName") or "").strip()
@@ -112,15 +122,25 @@ def _event(item: dict, day: str, source: str, subjects: dict, resolve, names: di
         "kind": classify(text),   # "verifica" | "interrogazione" | None
         "code": item.get("evtCode"),
         "source": [source],
+        "homework_id": (
+            _homework_id(item)
+            if source == "homework" and item.get("evtCode") == "NEWDC"
+            else None
+        ),
+        "homework_marked_done": (
+            item.get("homeworkMarkedDone") is True if source == "homework" else False
+        ),
     }
 
 
 def build_events(user, subject_list: list[dict] | None = None,
                  names: dict[int, str] | None = None,
                  schedule: dict[int, list[int]] | None = None,
-                 *, since: date, until: date) -> list[dict]:
-    """Unifica agenda e compiti nell'intervallo inclusivo indicato."""
+                 *, since: date, until: date,
+                 include_ids: set[str] | None = None) -> list[dict]:
+    """Unifica l'intervallo e gli eventuali id fuori intervallo richiesti per la migrazione."""
     first, last = since, until
+    additional_ids = include_ids or set()
     api_date_format = "%Y%m%d"
     agenda_response = user.agenda(first.strftime(api_date_format), last.strftime(api_date_format))
     if not isinstance(agenda_response, dict):
@@ -129,9 +149,16 @@ def build_events(user, subject_list: list[dict] | None = None,
         log.warning("ClasseViva agenda response omitted 'agenda'; treating it as empty")
     agenda = agenda_response.get("agenda", [])
     # date_field=None: nessun filtro del wrapper, filtriamo qui con la data giusta
-    homeworks = user.homeworks(
+    homework_response = user.homeworks(
         first.strftime(api_date_format), last.strftime(api_date_format), date_field=None
-    )["items"]
+    )
+    if (
+        not isinstance(homework_response, dict)
+        or not isinstance(homework_response.get("items"), list)
+        or not all(isinstance(item, dict) for item in homework_response["items"])
+    ):
+        raise TypeError("ClasseViva homeworks response must contain an item list")
+    homeworks = homework_response["items"]
 
     subjects = _short_subjects()
     names = names or {}
@@ -139,13 +166,18 @@ def build_events(user, subject_list: list[dict] | None = None,
     merged: dict[str, dict] = {}
 
     def add_event(item, event_day, source):
-        if not event_day or not (first.isoformat() <= event_day <= last.isoformat()):
+        if not event_day:
             return
         event = _event(item, event_day, source, subjects, resolve, names)
+        if not (first.isoformat() <= event_day <= last.isoformat()) and event["id"] not in additional_ids:
+            return
         existing_event = merged.get(event["id"])
         if existing_event:  # Unisce le fonti dello stesso evento e conserva il codice disponibile.
             existing_event["source"] = sorted(set(existing_event["source"]) | {source})
             existing_event["code"] = existing_event["code"] or event["code"]
+            if event["homework_id"] is not None:
+                existing_event["homework_id"] = event["homework_id"]
+                existing_event["homework_marked_done"] = event["homework_marked_done"]
         else:
             merged[event["id"]] = event
 

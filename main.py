@@ -482,17 +482,45 @@ def schedule_by_weekday(s: dict) -> dict[int, list[int]]:
 
 
 def with_done(data: dict, username: str) -> dict:
-    """Aggiunge a ogni evento il flag `done` letto dal database.
+    """Aggiunge a ogni evento il flag `done` da ClasseViva o dal database.
 
-    Aggiorna il dizionario ricevuto sul posto e lo restituisce; mantenere questo
-    stato separato dalla cache degli eventi evita di invalidarla quando un
-    compito viene segnato come svolto.
+    Restituisce una copia senza i metadati interni usati per sincronizzare i compiti.
     """
-    data["today"] = date.today().isoformat()
+    result = {**data, "today": date.today().isoformat(), "events": []}
     done = db.get_done_events(username)
     for event in data["events"]:
-        event["done"] = event["id"] in done
-    return data
+        response_event = {
+            key: value for key, value in event.items()
+            if key != "homework_marked_done"
+        }
+        response_event["done"] = event.get("homework_marked_done") is True or event["id"] in done
+        result["events"].append(response_event)
+    return result
+
+
+def mark_homework_done(user: Utente, event: dict, done: bool) -> None:
+    """Aggiorna lo stato nativo del compito e verifica la risposta di ClasseViva."""
+    result = user.segna_compito_svolto(event["homework_id"], done)
+    if not isinstance(result, dict) or result.get("homeworkMarkedDone") is not done:
+        raise TypeError("ClasseViva non ha confermato lo stato del compito.")
+    event["homework_marked_done"] = done
+
+
+def migrate_done_homeworks(events: list[dict], username: str, user: Utente) -> None:
+    """Migra su ClasseViva i compiti ancora segnati come svolti nel database locale."""
+    local_done = db.get_done_events(username)
+    for event in events:
+        homework_id = event.get("homework_id")
+        if (
+            event["id"] not in local_done
+            or not isinstance(homework_id, int)
+            or isinstance(homework_id, bool)
+            or homework_id <= 0
+        ):
+            continue
+        if event.get("homework_marked_done") is not True:
+            mark_homework_done(user, event, True)
+        db.set_event_done(username, event["id"], False)
 
 
 @app.get("/api/noticeboard")
@@ -741,9 +769,12 @@ def events(request: Request):
     try:
         subjects = load_subjects(s)
         names = subject_names(s)
+        local_done = db.get_done_events(s["studentId"])
         found = build_events(s["user"], subjects, names, schedule_by_weekday(s),
-                             since=start, until=end)
+                             since=start, until=end, include_ids=local_done)
         found.extend(build_manual_events(db.get_manual_events(s["studentId"]), names, since=start, until=end))
+        migrate_done_homeworks(found, s["studentId"], s["user"])
+        found = [event for event in found if start.isoformat() <= event["date"] <= end.isoformat()]
         found.sort(key=lambda event: (event["date"], event["subject"]))
         data = {"today": today.isoformat(), "start": start.isoformat(), "end": end.isoformat(),
                 "events": overrides.apply(found, db.get_event_overrides(s["studentId"]))}
@@ -789,7 +820,7 @@ class DoneIn(BaseModel):
 
 @app.put("/api/events/{event_id}/done")
 def set_event_done(event_id: str, body: DoneIn, request: Request):
-    """Salva se un evento è stato completato, senza ricostruire la cache eventi.
+    """Segna un compito su ClasseViva o salva localmente gli eventi non supportati.
 
     L'ID deve essere composto da 12 cifre esadecimali; un formato non valido
     produce HTTP 422. Lo stato viene associato all'utente autenticato.
@@ -797,7 +828,21 @@ def set_event_done(event_id: str, body: DoneIn, request: Request):
     s = current_session(request)
     if not re.fullmatch(r"[0-9a-f]{12}", event_id):
         raise HTTPException(422, "Id evento non valido")
-    db.set_event_done(s["studentId"], event_id, body.done)
+    cached = s.get("events")
+    event = next(
+        (item for item in cached["data"]["events"] if item["id"] == event_id),
+        None,
+    ) if cached else None
+    homework_id = event.get("homework_id") if event else None
+    if isinstance(homework_id, int) and not isinstance(homework_id, bool) and homework_id > 0:
+        try:
+            mark_homework_done(s["user"], event, body.done)
+            db.set_event_done(s["studentId"], event_id, False)
+        except (requests.RequestException, KeyError, ValueError, TypeError):
+            log.exception("events: errore nell'aggiornamento dello stato del compito")
+            raise HTTPException(502, "Impossibile aggiornare il compito su ClasseViva. Riprova più tardi.")
+    else:
+        db.set_event_done(s["studentId"], event_id, body.done)
     return {"ok": True}
 
 

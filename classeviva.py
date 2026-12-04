@@ -112,6 +112,20 @@ class Utente:
         ]
         return homeworks
 
+    def segna_compito_svolto(self, evt_id: int, done: bool):
+        endpoint = apiUrl + (
+            f"/students/{self.login['studentId']}/homeworks/"
+            f"setHomeworkMarkedDone/NEWDC/{evt_id}"
+        )
+        response = requests.post(
+            endpoint,
+            json={"homeworkMarkedDone": done},
+            headers=self.headers,
+            timeout=15,
+        )
+        response.raise_for_status()
+        return response.json()
+
 
 
     def assenze(self, begin: str | None = None, end: str | None = None):
