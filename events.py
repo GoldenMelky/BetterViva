@@ -164,3 +164,39 @@ def build_events(user, subject_list: list[dict] | None = None,
         add_event(homework_item, homework_day, "homework")
 
     return sorted(merged.values(), key=lambda event: (event["date"], event["subject"]))
+
+
+def build_manual_events(
+    records: list[dict], names: dict[int, str], *, since: date, until: date
+) -> list[dict]:
+    """Espande gli eventi manuali, incluse le interrogazioni periodiche, nell'intervallo richiesto."""
+    out = []
+    for record in records:
+        subject_id = record["subject_id"]
+        event_date = date.fromisoformat(record["date"])
+        repeat_weekdays = record["repeat_weekdays"]
+        repeat_until = date.fromisoformat(record["repeat_until"]) if record["repeat_until"] else event_date
+        first = max(since, event_date)
+        last = min(until, repeat_until) if repeat_weekdays else min(until, event_date)
+        while first <= last:
+            if not repeat_weekdays or first.weekday() in repeat_weekdays:
+                event_id = hashlib.sha1(f"manual|{record['id']}|{first.isoformat()}".encode()).hexdigest()[:12]
+                out.append({
+                    "id": event_id,
+                    "date": first.isoformat(),
+                    "subject": names.get(subject_id, "Materia"),
+                    "subject_id": subject_id,
+                    "teacher": "",
+                    "text": record["text"],
+                    "kind": record["type"] if record["type"] in ("verifica", "interrogazione") else None,
+                    "code": None,
+                    "source": ["manual"],
+                    "manual": True,
+                    "manual_id": record["id"],
+                    "manual_start": record["date"],
+                    "manual_type": record["type"],
+                    "repeat_weekdays": repeat_weekdays,
+                    "repeat_until": record["repeat_until"],
+                })
+            first = date.fromordinal(first.toordinal() + 1)
+    return out

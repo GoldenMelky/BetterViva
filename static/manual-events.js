@@ -1,0 +1,333 @@
+"use strict";
+
+const ManualEvents = (() => {
+  const WEEKDAYS = ["Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato", "Domenica"];
+  const WEEKDAY_VALUES = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+  const TYPES = [
+    ["compito", "Compito"],
+    ["commento", "Commento"],
+    ["verifica", "Verifica"],
+    ["interrogazione", "Interrogazione"],
+  ];
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  };
+  const button = (label, cls, action) => {
+    const node = el("button", cls, label);
+    node.type = "button";
+    node.addEventListener("click", action);
+    return node;
+  };
+  const localDate = () => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  };
+  const form = el("form", "manual-event-form");
+  const heading = el("h2", "", "Nuovo evento");
+  heading.id = "manual-event-title";
+  const date = document.createElement("input");
+  date.type = "date";
+  date.id = "manual-event-date";
+  date.required = true;
+  date.className = "manual-event-control";
+  const subject = document.createElement("select");
+  subject.id = "manual-event-subject";
+  subject.required = true;
+  subject.className = "manual-event-control";
+  const typeField = el("fieldset", "manual-event-type-field");
+  typeField.append(el("legend", "", "Tipo di evento"));
+  const typeTabs = el("div", "manual-event-type-tabs");
+  typeTabs.setAttribute("role", "group");
+  typeTabs.setAttribute("aria-label", "Tipo di evento");
+  const typeButtons = new Map();
+  TYPES.forEach(([value, label]) => {
+    const option = button(label, "manual-event-type-tab", () => selectType(value));
+    option.setAttribute("aria-pressed", "false");
+    typeTabs.append(option);
+    typeButtons.set(value, option);
+  });
+  typeField.append(typeTabs);
+  const text = document.createElement("textarea");
+  text.id = "manual-event-text";
+  text.className = "manual-event-control";
+  text.maxLength = 500;
+  text.rows = 3;
+  text.placeholder = "Aggiungi un testo (facoltativo)";
+  const repeat = document.createElement("input");
+  repeat.type = "checkbox";
+  repeat.id = "manual-event-repeat";
+  const repeatLabel = el("label", "manual-event-check", "");
+  repeatLabel.append(repeat, document.createTextNode(" Interrogazione periodica"));
+  const repeatOptions = el("div", "manual-event-repeat-options");
+  const daysField = el("fieldset", "manual-event-days");
+  const daysLegend = el("legend", "", "Ripeti nei giorni");
+  daysField.append(daysLegend);
+  const weekdayInitials = ["L", "M", "M", "G", "V", "S", "D"];
+  const dayChecks = WEEKDAYS.map((label, index) => {
+    const toggle = button(weekdayInitials[index], "manual-event-day", () => {
+      const selected = toggle.getAttribute("aria-checked") !== "true";
+      toggle.setAttribute("aria-checked", String(selected));
+      Analytics.feature("manual_event_repeat_day", WEEKDAY_VALUES[index]);
+    });
+    toggle.setAttribute("role", "checkbox");
+    toggle.setAttribute("aria-label", label);
+    toggle.setAttribute("aria-checked", "false");
+    daysField.append(toggle);
+    return toggle;
+  });
+  const shortcut = button("Usa giorni della materia", "manual-event-shortcut", selectSubjectDays);
+  const repeatUntil = document.createElement("input");
+  repeatUntil.type = "date";
+  repeatUntil.id = "manual-event-until";
+  repeatUntil.className = "manual-event-control";
+  repeatUntil.required = true;
+  repeatOptions.append(daysField, shortcut);
+  repeatOptions.hidden = true;
+  const dateRow = el("div", "manual-event-date-row");
+  const dateField = field("Data", date);
+  dateField.classList.add("manual-event-date-field");
+  const repeatUntilField = field("Fine ricorrenza", repeatUntil);
+  repeatUntilField.hidden = true;
+  dateRow.append(dateField, repeatUntilField);
+  const status = el("p", "manual-event-status", "");
+  status.setAttribute("role", "status");
+  status.setAttribute("aria-live", "polite");
+  const cancel = button("Annulla", "manual-event-cancel", () => Sheet.close());
+  const removeButton = button("Elimina evento", "manual-event-delete", async () => {
+    removeButton.disabled = true;
+    try {
+      if (await remove(editing)) Sheet.close();
+    } finally {
+      removeButton.disabled = false;
+    }
+  });
+  const save = el("button", "manual-event-save", "Salva");
+  save.type = "submit";
+  const actions = el("div", "manual-event-actions");
+  actions.append(cancel, save);
+  removeButton.hidden = true;
+
+  function field(label, control) {
+    const wrapper = el("label", "manual-event-field", label);
+    wrapper.append(control);
+    return wrapper;
+  }
+
+  form.append(
+    heading,
+    field("Materia", subject),
+    dateRow,
+    typeField,
+    repeatLabel,
+    repeatOptions,
+    field("Testo (facoltativo)", text),
+    removeButton,
+    status,
+    actions,
+  );
+
+  let editing = null;
+  let opening = false;
+  let removing = false;
+  let selectedType = "compito";
+
+  function selectedDays() {
+    return dayChecks.flatMap((toggle, index) =>
+      toggle.getAttribute("aria-checked") === "true" ? [index] : []);
+  }
+
+  function selectType(value) {
+    selectedType = value;
+    typeButtons.forEach((tab, key) => tab.setAttribute("aria-pressed", String(key === value)));
+    updateRepeatVisibility();
+    Analytics.feature("manual_event_type_select", value);
+  }
+
+  function updateRepeatVisibility() {
+    const allowed = selectedType === "interrogazione";
+    repeatLabel.hidden = !allowed;
+    if (!allowed) repeat.checked = false;
+    repeatOptions.hidden = !allowed || !repeat.checked;
+    repeatUntil.min = date.value;
+    repeatUntil.disabled = repeatOptions.hidden;
+    repeatUntilField.hidden = repeatOptions.hidden;
+    dateRow.classList.toggle("is-repeating", !repeatUntilField.hidden);
+    dayChecks.forEach((toggle) => { toggle.disabled = repeatOptions.hidden; });
+    shortcut.disabled = repeatOptions.hidden;
+  }
+
+  async function loadSubjects(selectedId) {
+    const response = await api("/api/subjects");
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.detail || "Impossibile caricare le materie.");
+    if (!Array.isArray(data.subjects)) throw new Error("La risposta delle materie non è valida.");
+    const placeholder = el("option", "", "Seleziona una materia");
+    placeholder.value = "";
+    placeholder.disabled = true;
+    subject.replaceChildren(placeholder);
+    data.subjects.forEach((item) => {
+      if (item?.id == null || typeof item.name !== "string") return;
+      const option = el("option", "", item.name);
+      option.value = String(item.id);
+      subject.append(option);
+    });
+    subject.value = selectedId == null ? "" : String(selectedId);
+  }
+
+  async function refreshEvents() {
+    if (cacheScope) await refreshCachedApi("/api/events", cacheScope, {}, true);
+  }
+
+  function showError(error) {
+    if (error instanceof LoginRequired) {
+      Sheet.close();
+      showLogin(error.message);
+      return;
+    }
+    status.textContent = error.message || "Impossibile salvare l’evento.";
+  }
+
+  async function open({ event = null, subjectId = null } = {}) {
+    if (opening) return;
+    opening = true;
+    editing = event?.manual ? event : null;
+    form.reset();
+    heading.textContent = editing ? "Modifica evento" : "Nuovo evento";
+    removeButton.hidden = !editing;
+    date.value = editing?.manual_start || editing?.date || localDate();
+    text.value = editing?.text || "";
+    selectedType = editing?.manual_type || (editing?.kind === "interrogazione" ? "interrogazione"
+      : editing?.kind === "verifica" ? "verifica" : "compito");
+    typeButtons.forEach((tab, value) => tab.setAttribute("aria-pressed", String(value === selectedType)));
+    repeat.checked = !!editing?.repeat_weekdays?.length;
+    repeatUntil.value = editing?.repeat_until || date.value;
+    dayChecks.forEach((toggle, index) => {
+      toggle.setAttribute("aria-checked", String(editing?.repeat_weekdays?.includes(index) || false));
+    });
+    status.textContent = "Caricamento materie…";
+    updateRepeatVisibility();
+    Sheet.open(form);
+    Analytics.feature(editing ? "manual_event_edit_open" : "manual_event_open");
+    try {
+      await loadSubjects(subjectId ?? editing?.subject_id ?? null);
+      status.textContent = "";
+      subject.focus();
+    } catch (error) {
+      showError(error);
+    } finally {
+      opening = false;
+    }
+  }
+
+  async function submit(event) {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+    const weekdays = repeat.checked ? selectedDays() : [];
+    if (repeat.checked && !weekdays.length) {
+      status.textContent = "Seleziona almeno un giorno della settimana.";
+      return;
+    }
+    const payload = {
+      date: date.value,
+      subject_id: Number(subject.value),
+      type: selectedType,
+      text: text.value.trim() || null,
+      repeat_weekdays: weekdays,
+      repeat_until: repeat.checked ? repeatUntil.value : null,
+    };
+    if (repeat.checked && (!payload.repeat_until || payload.repeat_until < payload.date)) {
+      status.textContent = "La fine della ricorrenza deve essere successiva alla data iniziale.";
+      return;
+    }
+    save.disabled = true;
+    cancel.disabled = true;
+    status.textContent = "Salvataggio…";
+    try {
+      const path = editing ? `/api/manual-events/${editing.manual_id}` : "/api/manual-events";
+      const response = await api(path, {
+        method: editing ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.detail || "Impossibile salvare l’evento.");
+      Sheet.close();
+      await refreshEvents();
+    } catch (error) {
+      showError(error);
+    } finally {
+      save.disabled = false;
+      cancel.disabled = false;
+    }
+  }
+
+  async function selectSubjectDays() {
+    Analytics.feature("manual_event_schedule_shortcut");
+    shortcut.disabled = true;
+    status.textContent = "Caricamento orario…";
+    try {
+      const response = await api("/api/timetable");
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.detail || "Impossibile caricare l’orario.");
+      if (!Array.isArray(data.cells)) throw new Error("L’orario non è valido.");
+      const days = new Set(data.cells
+        .filter((cell) => cell && String(cell.subject_id) === subject.value && Number.isInteger(cell.weekday))
+        .map((cell) => cell.weekday));
+      dayChecks.forEach((toggle, index) => {
+        toggle.setAttribute("aria-checked", String(days.has(index)));
+      });
+      status.textContent = days.size ? "" : "La materia non compare nell’orario configurato.";
+    } catch (error) {
+      showError(error);
+    } finally {
+      shortcut.disabled = false;
+    }
+  }
+
+  async function remove(event) {
+    if (!event?.manual || removing) return false;
+    removing = true;
+    try {
+      const message = event.repeat_weekdays?.length
+        ? "Eliminare tutte le occorrenze di questa interrogazione?"
+        : "Eliminare questo evento manuale?";
+      if (!await Sheet.confirm("Elimina evento", message, "Elimina")) return false;
+      const response = await api(`/api/manual-events/${event.manual_id}`, { method: "DELETE" });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.detail || "Impossibile eliminare l’evento.");
+      await refreshEvents();
+      return true;
+    } catch (error) {
+      if (error instanceof LoginRequired) {
+        Sheet.close();
+        showLogin(error.message);
+      } else {
+        const pageStatus = $("status");
+        pageStatus.textContent = error.message || "Impossibile eliminare l’evento.";
+        const sheetBody = document.querySelector(".sheet-backdrop:not([hidden]) .sheet-body");
+        if (sheetBody) {
+          const message = el("p", "confirm-err", pageStatus.textContent);
+          sheetBody.append(message);
+        }
+      }
+      return false;
+    } finally {
+      removing = false;
+    }
+  }
+
+  $("manual-event-home-add").addEventListener("click", () => open());
+  date.addEventListener("change", updateRepeatVisibility);
+  repeat.addEventListener("change", () => {
+    updateRepeatVisibility();
+    Analytics.feature("manual_event_repeat_toggle", repeat.checked ? "on" : "off");
+  });
+  form.addEventListener("submit", submit);
+
+  const typeLabel = (value) => TYPES.find(([type]) => type === value)?.[1] || "Evento";
+  return { open, remove, typeLabel };
+})();

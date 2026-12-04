@@ -182,6 +182,7 @@
           <input id="remember" type="checkbox" checked>
           <span>Resta connesso su questo dispositivo</span>
         </label>
+        <p class="hint" hidden></p>
         <p id="login-error" class="login-error" role="alert" hidden></p>
         <button id="login-btn" class="login-submit" type="submit">Accedi</button>
         <p class="login-note">Non ricordi la password?</p>
@@ -243,7 +244,10 @@
 
       <!-- Calendario annuale: usa gli stessi eventi della home -->
       <section id="cal" class="cal" aria-labelledby="cal-title" hidden>
-        <h2 id="cal-title">Verifiche e interrogazioni</h2>
+        <div class="cal-heading">
+          <h2 id="cal-title">Verifiche e interrogazioni</h2>
+          <button id="manual-event-home-add" class="manual-event-add" type="button" aria-label="Aggiungi un evento manuale">+</button>
+        </div>
         <div class="cal-month-nav" aria-label="Navigazione mesi">
           <button id="cal-prev" class="cal-month-arrow" type="button" aria-label="Mese precedente">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
@@ -267,6 +271,7 @@
 
   <script src="/static/analytics.js"></script>
   <script src="/static/sheet.js"></script>
+  <script src="/static/manual-events.js"></script>
   <script src="/static/calendar.js"></script>
   <script src="/static/home.js"></script>
   <script src="/static/grades.js"></script>

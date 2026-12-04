@@ -19,6 +19,7 @@ const Home = (() => {
   const startDay = () => new Date().getHours() < 12 ? 0 : 1;
   const MODE_KEY = "bv_home_mode";
   const ICON_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>';
+  const ICON_PENCIL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 4 4 4"/><path d="M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/></svg>';
 
   let sel, panels, list, toggle, todayButton;
   let items = [], sections = [], secDay = [], doneRefs = new Map(), eventsById = new Map();
@@ -114,7 +115,7 @@ const Home = (() => {
 
   /* ---- riga di un evento: testo (apre la scheda) + checkbox se è un compito ---- */
   function eventLine(e) {
-    const p = line("p", "ev", e.text || "");
+    const p = line("p", "ev", e.text || (e.manual ? ManualEvents.typeLabel(e.manual_type) : ""));
     p.tabIndex = 0; p.setAttribute("role", "button");
     const open = () => EventSheet.showEvent(e);
     p.addEventListener("click", open);
@@ -158,19 +159,32 @@ const Home = (() => {
     }
   }
 
-  const isHomework = (e) => !e.kind;
+  const isHomework = (e) => e.manual ? e.manual_type === "compito" : !e.kind;
 
   function eventRow(e, compact = false) {
     const row = document.createElement("div"); row.className = "ev-row";
     if (compact) row.classList.add("ev-row-compact");
     row.append(eventLine(e));
     let chk = null;
-    if (!e.kind) {
+    if (isHomework(e)) {
       chk = document.createElement("button");
       chk.type = "button"; chk.className = "chk"; chk.innerHTML = ICON_CHECK;
       chk.setAttribute("role", "checkbox");
       chk.addEventListener("click", () => toggleDone(e));
       row.append(chk);
+    }
+    if (e.manual) {
+      const actions = document.createElement("span");
+      actions.className = "manual-event-row-actions";
+      const edit = document.createElement("button");
+      edit.type = "button";
+      edit.className = "manual-event-action";
+      edit.innerHTML = ICON_PENCIL;
+      edit.setAttribute("aria-label", "Modifica evento manuale");
+      edit.title = "Modifica evento";
+      edit.addEventListener("click", () => ManualEvents.open({ event: e }));
+      actions.append(edit);
+      row.append(actions);
     }
     if (!doneRefs.has(e.id)) doneRefs.set(e.id, []);
     doneRefs.get(e.id).push({ row, chk });
@@ -178,7 +192,7 @@ const Home = (() => {
     return row;
   }
 
-  const hasRow = (e) => e.text || isHomework(e);
+  const hasRow = (e) => e.text || isHomework(e) || e.manual;
   /* ---- vista orario ---- */
   function fillPanel(panel, events, lessons, subjectConfig) {
     const used = new Set();
@@ -211,7 +225,7 @@ const Home = (() => {
       if (l.room) heading.append(line("span", "event-room", l.room));
       box.append(heading);
       const matching = events.filter((e) => !used.has(e) && e.subject_id === l.id);
-      makeClickable(box, matching.find((e) => e.text || isHomework(e)));
+      makeClickable(box, matching.find((e) => e.text || isHomework(e) || e.manual));
       addEventBadges(heading, matching);
       // gli eventi della materia stanno sotto la sua prima ora del giorno
       matching.forEach((e) => {
@@ -228,7 +242,7 @@ const Home = (() => {
       const heading = line("h2", "", e.subject || "Evento");
       addEventBadges(heading, [e]);
       box.append(heading);
-      makeClickable(box, e.text || isHomework(e) ? e : null);
+      makeClickable(box, e.text || isHomework(e) || e.manual ? e : null);
       if (hasRow(e)) box.append(eventRow(e, true));
       panel.append(box);
     });

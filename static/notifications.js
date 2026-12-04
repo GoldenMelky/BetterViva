@@ -44,7 +44,7 @@ const Notifications = (() => {
   }
 
   function eventSnapshot(data) {
-    return (Array.isArray(data?.events) ? data.events : []).map((event) => ({
+    return (Array.isArray(data?.events) ? data.events : []).filter((event) => event && !event.manual).map((event) => ({
       id: text(event.id),
       date: text(event.date),
       subject: text(event.subject),

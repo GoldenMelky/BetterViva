@@ -46,6 +46,19 @@ CREATE TABLE IF NOT EXISTS event_done (
     updated_at TEXT NOT NULL,
     PRIMARY KEY (username, event_id)
 );
+CREATE TABLE IF NOT EXISTS manual_events (
+    username         TEXT NOT NULL REFERENCES users(username) ON DELETE CASCADE,
+    event_id         TEXT NOT NULL,
+    event_date       TEXT NOT NULL,
+    subject_id       INTEGER NOT NULL,
+    event_type       TEXT NOT NULL CHECK (event_type IN ('compito', 'commento', 'verifica', 'interrogazione')),
+    text             TEXT,
+    repeat_weekdays  TEXT NOT NULL DEFAULT '[]',
+    repeat_until     TEXT,
+    created_at       TEXT NOT NULL,
+    updated_at       TEXT NOT NULL,
+    PRIMARY KEY (username, event_id)
+);
 """
 
 MAX_OVERRIDES_PER_USER = 2000      # oltre, si scartano le correzioni più vecchie
@@ -179,7 +192,71 @@ def set_event_done(username: str, event_id: str, done: bool) -> None:
             (username, username, MAX_DONE_PER_USER))
 
 
+def get_manual_events(username: str) -> list[dict]:
+    """Restituisce gli eventi manuali dell'utente."""
+    with connect() as con:
+        rows = con.execute(
+            "SELECT event_id, event_date, subject_id, event_type, text, repeat_weekdays, repeat_until "
+            "FROM manual_events WHERE username = ? ORDER BY event_date, event_id",
+            (username,),
+        ).fetchall()
+    return [
+        {
+            "id": row["event_id"],
+            "date": row["event_date"],
+            "subject_id": row["subject_id"],
+            "type": row["event_type"],
+            "text": row["text"] or "",
+            "repeat_weekdays": json.loads(row["repeat_weekdays"]),
+            "repeat_until": row["repeat_until"],
+        }
+        for row in rows
+    ]
+
+
+def create_manual_event(username: str, event_id: str, event: dict) -> None:
+    """Salva un evento manuale associandolo all'utente autenticato."""
+    timestamp = now()
+    with connect() as con:
+        _ensure_user(con, username)
+        con.execute(
+            "INSERT INTO manual_events "
+            "(username, event_id, event_date, subject_id, event_type, text, repeat_weekdays, repeat_until, created_at, updated_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                username, event_id, event["date"], event["subject_id"], event["type"],
+                event["text"], json.dumps(event["repeat_weekdays"]), event["repeat_until"],
+                timestamp, timestamp,
+            ),
+        )
+
+
+def update_manual_event(username: str, event_id: str, event: dict) -> bool:
+    """Aggiorna un evento manuale; restituisce False se non esiste per l'utente."""
+    with connect() as con:
+        result = con.execute(
+            "UPDATE manual_events SET event_date = ?, subject_id = ?, event_type = ?, text = ?, "
+            "repeat_weekdays = ?, repeat_until = ?, updated_at = ? WHERE username = ? AND event_id = ?",
+            (
+                event["date"], event["subject_id"], event["type"], event["text"],
+                json.dumps(event["repeat_weekdays"]), event["repeat_until"], now(),
+                username, event_id,
+            ),
+        )
+    return result.rowcount > 0
+
+
+def delete_manual_event(username: str, event_id: str) -> bool:
+    """Elimina un evento manuale; restituisce False se non esiste per l'utente."""
+    with connect() as con:
+        result = con.execute(
+            "DELETE FROM manual_events WHERE username = ? AND event_id = ?",
+            (username, event_id),
+        )
+    return result.rowcount > 0
+
+
 def delete_user(username: str) -> None:
-    """Cancella l'utente e (a cascata) orari, correzioni e compiti svolti."""
+    """Cancella l'utente e (a cascata) orari, correzioni, compiti svolti ed eventi manuali."""
     with connect() as con:
         con.execute("DELETE FROM users WHERE username = ?", (username,))

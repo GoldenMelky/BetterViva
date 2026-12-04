@@ -33,7 +33,7 @@ import timetable
 
 CUSTOM_COLOR_KEY = "__custom__"
 from classeviva import ProfileSelectionError, Utente, WrongCredentialsError, login_only
-from events import build_events
+from events import build_events, build_manual_events
 
 log = logging.getLogger("betterviva")
 
@@ -727,8 +727,8 @@ def delete_justification(evt_id: str, request: Request):
 def events(request: Request):
     """Restituisce tutti gli eventi dell'anno scolastico corrente.
 
-    Agenda e compiti vengono unificati in un unico elenco e riutilizzati dalla
-    home e dal calendario. La risposta viene memorizzata per dieci minuti;
+    Agenda, compiti ed eventi manuali vengono unificati in un unico elenco e
+    riutilizzati dalla home e dal calendario. La risposta viene memorizzata per dieci minuti;
     solleva HTTP 502 se il recupero da ClasseViva fallisce.
     """
     s = current_session(request)
@@ -739,8 +739,12 @@ def events(request: Request):
     if cached and cached["year"] == year and time.time() - cached["at"] < 600:
         return with_done(cached["data"], s["studentId"])
     try:
-        found = build_events(s["user"], load_subjects(s), subject_names(s), schedule_by_weekday(s),
+        subjects = load_subjects(s)
+        names = subject_names(s)
+        found = build_events(s["user"], subjects, names, schedule_by_weekday(s),
                              since=start, until=end)
+        found.extend(build_manual_events(db.get_manual_events(s["studentId"]), names, since=start, until=end))
+        found.sort(key=lambda event: (event["date"], event["subject"]))
         data = {"today": today.isoformat(), "start": start.isoformat(), "end": end.isoformat(),
                 "events": overrides.apply(found, db.get_event_overrides(s["studentId"]))}
     except (requests.RequestException, KeyError, ValueError, TypeError):
@@ -752,6 +756,15 @@ def events(request: Request):
 
 class KindIn(BaseModel):
     kind: Literal["verifica", "interrogazione"] | None   # None = "non è una prova"
+
+
+class ManualEventIn(BaseModel):
+    date: date
+    subject_id: int
+    event_type: Literal["compito", "commento", "verifica", "interrogazione"] = Field(alias="type")
+    text: str | None = Field(default=None, max_length=500)
+    repeat_weekdays: list[int] = Field(default_factory=list, max_length=7)
+    repeat_until: date | None = None
 
 
 @app.put("/api/events/{event_id}/kind")
@@ -785,6 +798,71 @@ def set_event_done(event_id: str, body: DoneIn, request: Request):
     if not re.fullmatch(r"[0-9a-f]{12}", event_id):
         raise HTTPException(422, "Id evento non valido")
     db.set_event_done(s["studentId"], event_id, body.done)
+    return {"ok": True}
+
+
+def manual_event_data(body: ManualEventIn, s: dict) -> dict:
+    if any(day < 0 or day > 6 for day in body.repeat_weekdays):
+        raise HTTPException(422, "Giorno della settimana non valido.")
+    if len(set(body.repeat_weekdays)) != len(body.repeat_weekdays):
+        raise HTTPException(422, "I giorni della settimana non possono essere duplicati.")
+    if body.repeat_weekdays:
+        if body.event_type != "interrogazione":
+            raise HTTPException(422, "Solo le interrogazioni possono essere periodiche.")
+        if body.repeat_until is None or body.repeat_until < body.date:
+            raise HTTPException(422, "Indica una data finale uguale o successiva alla data iniziale.")
+    elif body.repeat_until is not None:
+        raise HTTPException(422, "La data finale richiede una ricorrenza.")
+    try:
+        subjects = load_subjects(s)
+    except (requests.RequestException, KeyError, ValueError, TypeError):
+        log.exception("manual-events: errore nel recupero delle materie")
+        raise HTTPException(502, "Impossibile verificare la materia. Riprova più tardi.")
+    if not any(isinstance(subject, dict) and subject.get("id") == body.subject_id for subject in subjects):
+        raise HTTPException(422, "La materia selezionata non è valida.")
+    return {
+        "date": body.date.isoformat(),
+        "subject_id": body.subject_id,
+        "type": body.event_type,
+        "text": body.text.strip() if body.text and body.text.strip() else "",
+        "repeat_weekdays": sorted(body.repeat_weekdays),
+        "repeat_until": body.repeat_until.isoformat() if body.repeat_until else None,
+    }
+
+
+@app.post("/api/manual-events")
+def create_manual_event(body: ManualEventIn, request: Request):
+    """Crea un evento manuale o un'interrogazione periodica."""
+    s = current_session(request)
+    event = manual_event_data(body, s)
+    event_id = secrets.token_hex(12)
+    db.create_manual_event(s["studentId"], event_id, event)
+    s.pop("events", None)
+    return {"id": event_id}
+
+
+@app.put("/api/manual-events/{event_id}")
+def update_manual_event(event_id: str, body: ManualEventIn, request: Request):
+    """Modifica un evento manuale e tutte le sue occorrenze."""
+    s = current_session(request)
+    if not re.fullmatch(r"[a-f0-9]{24}", event_id):
+        raise HTTPException(422, "Id evento non valido.")
+    event = manual_event_data(body, s)
+    if not db.update_manual_event(s["studentId"], event_id, event):
+        raise HTTPException(404, "L'evento manuale non esiste.")
+    s.pop("events", None)
+    return {"ok": True}
+
+
+@app.delete("/api/manual-events/{event_id}")
+def remove_manual_event(event_id: str, request: Request):
+    """Elimina un evento manuale e tutte le sue occorrenze."""
+    s = current_session(request)
+    if not re.fullmatch(r"[a-f0-9]{24}", event_id):
+        raise HTTPException(422, "Id evento non valido.")
+    if not db.delete_manual_event(s["studentId"], event_id):
+        raise HTTPException(404, "L'evento manuale non esiste.")
+    s.pop("events", None)
     return {"ok": True}
 
 

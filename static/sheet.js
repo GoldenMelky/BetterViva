@@ -91,6 +91,42 @@ const Sheet = (() => {
 
   function update(...nodes) { body.replaceChildren(...nodes); }
 
+  function confirm(titleText, messageText, confirmText = "Conferma") {
+    const dialog = document.createElement("dialog");
+    dialog.className = "app-confirm-dialog";
+    const title = document.createElement("h2");
+    title.textContent = titleText;
+    title.id = "app-confirm-title";
+    dialog.setAttribute("aria-labelledby", title.id);
+    const message = document.createElement("p");
+    message.textContent = messageText;
+    const actions = document.createElement("div");
+    actions.className = "app-confirm-actions";
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.className = "app-confirm-cancel";
+    cancel.textContent = "Annulla";
+    cancel.addEventListener("click", () => dialog.close());
+    const accept = document.createElement("button");
+    accept.type = "button";
+    accept.className = "app-confirm-accept";
+    accept.textContent = confirmText;
+    accept.addEventListener("click", () => dialog.close("confirm"));
+    actions.append(cancel, accept);
+    dialog.append(title, message, actions);
+
+    return new Promise((resolve) => {
+      dialog.addEventListener("close", () => {
+        const confirmed = dialog.returnValue === "confirm";
+        dialog.remove();
+        resolve(confirmed);
+      }, { once: true });
+      document.body.append(dialog);
+      dialog.showModal();
+      cancel.focus();
+    });
+  }
+
   function close(fromHistory = false) {
     if (!backdrop || backdrop.hidden) return false;
     if (!fromHistory && historyEntry) {
@@ -114,7 +150,7 @@ const Sheet = (() => {
     return close(true);
   }
 
-  return { open, update, close, handleBack };
+  return { open, update, close, handleBack, confirm };
 })();
 
 const EventSheet = (() => {
@@ -171,13 +207,25 @@ const EventSheet = (() => {
       }
       const item = h("div", "t-entry");
       const top = h("div", "t-top");
-      const trash = h("button", "icon-btn"); trash.type = "button"; trash.innerHTML = ICON_TRASH;
-      trash.setAttribute("aria-label", `Rimuovi: ${NAME[e.kind] || e.kind} di ${e.subject}`);
-      trash.addEventListener("click", () => { confirming = e.id; error = ""; draw(); });
       const subjectName = h("span", "t-title");
       subjectName.append(e.subject_id != null && e.subject
         ? createSubjectLink(e.subject, e.subject_id) : (e.subject || "Evento"));
-      top.append(subjectName, badge(e.kind), trash);
+      top.append(subjectName, badge(e.kind));
+      if (e.manual) {
+        const edit = button("Modifica", "manual-event-action", () => {
+          window.addEventListener("bv-sheet-close", () => ManualEvents.open({ event: e }), { once: true });
+          Sheet.close();
+        });
+        const remove = button("Elimina", "manual-event-action", async () => {
+          if (await ManualEvents.remove(e)) Sheet.close();
+        });
+        top.append(edit, remove);
+      } else {
+        const trash = h("button", "icon-btn"); trash.type = "button"; trash.innerHTML = ICON_TRASH;
+        trash.setAttribute("aria-label", `Rimuovi: ${NAME[e.kind] || e.kind} di ${e.subject}`);
+        trash.addEventListener("click", () => { confirming = e.id; error = ""; draw(); });
+        top.append(trash);
+      }
       item.append(top);
       if (e.teacher) item.append(h("p", "sheet-meta", e.teacher));
       if (e.text) item.append(h("p", "t-text", e.text));
@@ -209,6 +257,7 @@ const EventSheet = (() => {
       const nodes = [title];
       if (e.teacher) nodes.push(h("p", "sheet-meta", e.teacher));
       if (e.text) nodes.push(h("p", "sheet-text", e.text));
+      else if (e.manual) nodes.push(h("p", "sheet-meta", ManualEvents.typeLabel(e.manual_type)));
       if (e.removed) nodes.push(h("p", "sheet-meta", "Questo evento non è più presente nell’agenda."));
 
       const actions = h("div", "sheet-actions");
@@ -219,7 +268,7 @@ const EventSheet = (() => {
         busy = false; redraw();
       };
 
-      if (!e.removed && !e.kind) {
+      if (!e.removed && (e.manual ? e.manual_type === "compito" : !e.kind)) {
         const doneBtn = button(e.done ? "Segna da fare" : "Segna come completato", e.done ? "ghost" : "", async () => {
           doneBtn.disabled = true; error = "";
           const state = await Home.toggleDone(e);
@@ -233,6 +282,16 @@ const EventSheet = (() => {
 
       if (e.removed) {
         actions.append(h("p", "sheet-meta", "Elemento rimosso"));
+      } else if (e.manual) {
+        actions.append(
+          button("Modifica", "", () => {
+            window.addEventListener("bv-sheet-close", () => ManualEvents.open({ event: e }), { once: true });
+            Sheet.close();
+          }),
+          button("Elimina", "ghost", async () => {
+            if (await ManualEvents.remove(e)) Sheet.close();
+          }),
+        );
       } else if (marking) {
         const sel = h("select", "kind-select"); sel.setAttribute("aria-label", "Tipo di prova");
         Object.entries(NAME).forEach(([v, label]) => { const o = h("option", "", label); o.value = v; o.selected = v === kind; sel.append(o); });

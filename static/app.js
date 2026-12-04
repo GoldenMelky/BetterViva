@@ -341,6 +341,7 @@ function cachePathsAffectedByMutation(path) {
   if (/^\/api\/noticeboard\/[^/]+\/\d+\/read$/.test(path)) return ["/api/noticeboard"];
   if (/^\/api\/notes\/[A-Z]{4}\/\d+\/read$/.test(path)) return ["/api/notes"];
   if (/^\/api\/events\/[0-9a-f]{12}\/(?:done|kind)$/.test(path)) return ["/api/events"];
+  if (/^\/api\/manual-events(?:\/[a-f0-9]{24})?$/.test(path)) return ["/api/events"];
   if (/^\/api\/absences\/justifications(?:\/\d+)?$/.test(path)) {
     return ["/api/absences", "/api/absences/justifications"];
   }
@@ -363,6 +364,11 @@ function trackMutation(path, method, options) {
   let body = {};
   try { body = JSON.parse(options.body || "{}") || {}; } catch { /* corpo non JSON */ }
   if (/^\/api\/events\/[0-9a-f]{12}\/done$/.test(path)) Analytics.feature("task_done_toggle", body.done ? "done" : "undone");
+  else if (/^\/api\/manual-events(?:\/[a-f0-9]{24})?$/.test(path)) {
+    const action = method === "POST" ? "created" : method === "DELETE" ? "deleted" : "updated";
+    const type = ["compito", "commento", "verifica", "interrogazione"].includes(body.type) ? body.type : "";
+    Analytics.feature(`manual_event_${action}`, type);
+  }
   else if (/^\/api\/noticeboard\/[^/]+\/\d+\/read$/.test(path)) Analytics.feature(options.body ? "notice_reply" : "notice_opened");
   else if (/^\/api\/notes\/[A-Z]{4}\/\d+\/read$/.test(path)) Analytics.feature("note_opened");
   else if (path === "/api/absences/justifications") Analytics.feature("justification_created", ["assenza", "ritardo", "uscita"][body.evtType] || "");
@@ -691,8 +697,13 @@ function openProfile() {
     };
     Sheet.close();
   });
-  content.querySelector(".profile-logout").addEventListener("click", () => {
-    if (!confirm("Uscire da questo dispositivo? Le credenziali salvate verranno cancellate.")) return;
+  content.querySelector(".profile-logout").addEventListener("click", async () => {
+    const confirmed = await Sheet.confirm(
+      "Uscire da questo dispositivo?",
+      "Le credenziali salvate verranno cancellate.",
+      "Esci",
+    );
+    if (!confirmed) return;
     profileSheetAction = logout;
     Sheet.close();
   });

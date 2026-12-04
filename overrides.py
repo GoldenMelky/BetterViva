@@ -11,14 +11,15 @@ from __future__ import annotations
 
 
 def apply(events: list[dict], mapping: dict[str, str]) -> list[dict]:
-    """Sovrascrive `kind` dove c'è una correzione; `manual` dice se il valore viene dall'utente.
+    """Applica le correzioni di tipo senza confonderle con gli eventi creati dall'utente.
 
     `auto_kind` conserva ciò che aveva riconosciuto l'algoritmo (serve all'analitica sugli errori).
     """
     for e in events:
         e["auto_kind"] = e.get("kind")
         o = mapping.get(e["id"])
-        e["manual"] = o is not None
+        e["manual"] = e.get("manual", False)
+        e["kind_manual"] = o is not None
         if o is not None:
             e["kind"] = None if o == "none" else o
     return events

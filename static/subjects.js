@@ -60,15 +60,21 @@ const Subjects = (() => {
     }
     for (const event of events) {
       if (!sameId(event.subject_id, subject.id)) continue;
-      const isHomework = event.source?.includes("homework") && !event.kind;
+      const isManualHomework = event.manual && event.manual_type === "compito";
+      const isHomework = event.manual ? isManualHomework : event.source?.includes("homework") && !event.kind;
+      const isVerification = event.manual
+        ? event.manual_type === "verifica" || event.manual_type === "interrogazione"
+        : !!event.kind;
+      const manualLabel = event.manual ? ManualEvents.typeLabel(event.manual_type) : "";
       items.push({
-        type: event.kind ? "verification" : isHomework ? "homework" : "event",
-        filter: event.kind ? "verification" : isHomework ? "homework" : "all",
+        type: isVerification ? "verification" : isHomework ? "homework" : "event",
+        filter: isVerification ? "verification" : isHomework ? "homework" : "all",
         date: event.date,
-        title: event.text || (isHomework ? "Compito assegnato" : "Attività"),
-        description: event.kind
-          ? event.kind === "interrogazione" ? "Interrogazione" : "Verifica"
-          : isHomework ? "Compito" : "Attività",
+        title: event.text || (event.manual ? manualLabel : isHomework ? "Compito assegnato" : "Attività"),
+        description: event.manual ? manualLabel
+          : event.kind ? event.kind === "interrogazione" ? "Interrogazione" : "Verifica"
+            : isHomework ? "Compito" : "Attività",
+        manualEvent: event.manual ? event : null,
         order: 0,
       });
     }
@@ -173,6 +179,14 @@ const Subjects = (() => {
       if (item.description && item.type !== "verification") {
         card.append(el("p", "subject-timeline-description", item.description));
       }
+      if (item.manualEvent) {
+        const actions = el("div", "manual-event-card-actions");
+        actions.append(
+          button("Modifica", "manual-event-action", () => ManualEvents.open({ event: item.manualEvent })),
+          button("Elimina", "manual-event-action", () => ManualEvents.remove(item.manualEvent)),
+        );
+        card.append(actions);
+      }
       row.append(marker, card);
       timeline.append(row);
     }
@@ -247,7 +261,12 @@ const Subjects = (() => {
 
     const title = el("div", "subject-timeline-heading");
     title.append(el("h2", "", "Registro"));
-    title.append(el("span", "", `${items.length} elementi`));
+    const actions = el("div", "subject-timeline-tools");
+    actions.append(
+      el("span", "", `${items.length} elementi`),
+      button("＋ Evento", "manual-event-add", () => ManualEvents.open({ subjectId: subject.id })),
+    );
+    title.append(actions);
     root().replaceChildren(hero, pills, title, renderTimeline(filteredItems(items)));
   }
 
