@@ -1,6 +1,25 @@
 {
   "items": [
     {
+      "id": "2026-12-04-eventi-manuali",
+      "type": "update",
+      "title": "Crea i tuoi eventi manuali",
+      "subtitle": "Aggiungi compiti, verifiche e interrogazioni al calendario",
+      "date": "2026-12-04",
+      "format": "markdown",
+      "content": [
+        "## Eventi manuali",
+        "",
+        "Vuoi segnare qualcosa che non compare nel registro? Ora puoi aggiungere un evento manuale.",
+        "",
+        "Dal calendario tocca **+**.",
+        "",
+        "Scegli materia, data e tipo: compito, commento, verifica o interrogazione. Per le interrogazioni puoi impostare una ricorrenza settimanale.",
+        "",
+        "Per modificare un evento tocca la **matita**; dalla scheda di modifica puoi anche eliminarlo."
+      ]
+    },
+    {
       "id": "2026-12-02-aule",
       "type": "update",
       "title": "Sai che ora puoi segnarti le aule?",
