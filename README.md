@@ -79,6 +79,14 @@ Non viene mai raccolto: password, token, nome, classe, voti, note, assenze, cont
 
 **Pagina admin** (`/admin/stats`): grafici di utenti, orari, schermate, funzioni, contenuti (con matrice di confusione ed esportazione CSV), scuole, materie e sistema. Si attiva impostando `BV_ADMIN_PASSWORD` nel `.env` (accesso HTTP Basic, nome utente libero); senza la variabile la pagina non esiste. Cloudflare Tunnel può comunque registrare gli indirizzi IP a livello di rete: disattiva i log lato Cloudflare se vuoi che nulla sia tracciabile.
 
+## Licenza e fork
+
+I fork e i lavori derivati sono benvenuti, a queste condizioni (vedi [LICENSE](LICENSE)):
+
+- **Riferimento al progetto originale:** mantieni l'avviso di copyright e la licenza, e indica in modo visibile (README e, se c'è un'interfaccia, una sezione "info") che il tuo progetto è basato su [BetterViva](https://github.com/GoldenMelky/BetterViva).
+- **Nome e logo:** non usare il nome "BetterViva" né il suo logo (o nomi/loghi simili) per il tuo fork, e non far credere che sia il progetto originale o che sia approvato dall'autore.
+- Segnala chiaramente le modifiche apportate.
+
 ## TODO
 
 - [ ] Migliorare l'interfaccia
