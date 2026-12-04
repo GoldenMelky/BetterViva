@@ -90,6 +90,8 @@ const Absences = (() => {
 
   let config = null;
   let events = [];
+  let lessonData = null;
+  let lessonLoadError = "";
   let justifications = [];
   let activeTab = "events";
   let typeFilter = "all";
@@ -121,11 +123,43 @@ const Absences = (() => {
 
   // Ore perse nell'anno: assenze, uscite e ritardi (i ritardi brevi ABR1 sono in minuti)
   function totalAbsenceHours() {
+    if (!lessonData) return null;
+    const yearStart = dateInputValue(lessonData.start);
+    const yearEnd = dateInputValue(lessonData.end);
+    if (!yearStart || !yearEnd || yearStart > yearEnd) return null;
+
+    const hoursByDate = new Map();
+    for (const lesson of lessonData.lessons) {
+      if (!lesson || typeof lesson !== "object") continue;
+      const date = eventDate(lesson);
+      const hour = Number(lesson.evtHPos);
+      if (!date || date < yearStart || date > yearEnd || !Number.isInteger(hour) || hour < 1) continue;
+      if (!hoursByDate.has(date)) hoursByDate.set(date, new Set());
+      hoursByDate.get(date).add(hour);
+    }
+
     let total = 0;
     for (const item of events) {
-      const value = Number(text(item.evtValue).replace(",", "."));
-      if (!Number.isFinite(value) || value <= 0) continue;
-      total += item.evtCode === "ABR1" ? value / 60 : value;
+      const type = typeOf(item);
+      const date = eventDate(item);
+      if (!date || date < yearStart || date > yearEnd) continue;
+      const hours = hoursByDate.get(date) || new Set();
+
+      if (type === 1) {
+        const value = Number(text(item.evtValue).replace(",", "."));
+        if (Number.isFinite(value) && value > 0) {
+          total += item.evtCode === "ABR1" ? value / 60 : value;
+        }
+      } else if (type === 0) {
+        total += hours.size;
+      } else if (type === 2) {
+        const exitHour = Number(item.evtHPos ?? item.hPos);
+        if (Number.isInteger(exitHour) && exitHour > 0) {
+          for (const hour of hours) {
+            if (hour >= exitHour) total += 1;
+          }
+        }
+      }
     }
     return total;
   }
@@ -142,9 +176,28 @@ const Absences = (() => {
       root().append(summary);
       return;
     }
-    const hours = Math.round(totalAbsenceHours() * 10) / 10;
+    const total = totalAbsenceHours();
+    if (total === null) {
+      summary.append(
+        el("strong", "absence-annual-value", "—"),
+        el(
+          "p",
+          "absence-annual-note",
+          lessonLoadError
+            ? `Ore non calcolabili: ${lessonLoadError}`
+            : "Caricamento delle lezioni in corso…",
+        ),
+      );
+      root().append(summary);
+      return;
+    }
+    const hours = Math.round(total * 10) / 10;
     const label = `${new Intl.NumberFormat("it-IT", { maximumFractionDigits: 1 }).format(hours)} ${hours === 1 ? "ora" : "ore"}`;
-    const counts = [0, 1, 2].map((type) => events.filter((item) => typeOf(item) === type).length);
+    const annualEvents = events.filter((item) => {
+      const date = eventDate(item);
+      return date && date >= yearStart && date <= yearEnd;
+    });
+    const counts = [0, 1, 2].map((type) => annualEvents.filter((item) => typeOf(item) === type).length);
     const note = `Assenze ${counts[0]} · Ritardi ${counts[1]} · Uscite ${counts[2]}`;
     summary.append(el("strong", "absence-annual-value", label), el("p", "absence-annual-note", note));
     root().append(summary);
@@ -439,6 +492,8 @@ const Absences = (() => {
       hasCachedData = false;
       config = null;
       events = [];
+      lessonData = null;
+      lessonLoadError = "";
       justifications = [];
     }
     pendingCacheData = {};
@@ -451,21 +506,23 @@ const Absences = (() => {
       "/api/absences/justifications/config",
       "/api/absences/justifications",
     ];
+    const lessonsPath = "/api/lessons";
+    const cachePaths = [...paths, lessonsPath];
     let cachedData = {};
     if (cacheScope) {
       try {
         const records = await Promise.all(
-          paths.map((path) => dbGet(cacheKey(cacheScope, path))),
+          cachePaths.map((path) => dbGet(cacheKey(cacheScope, path))),
         );
         cachedData = Object.fromEntries(
-          paths.flatMap((path, index) => records[index] ? [[path, records[index].data]] : []),
+          cachePaths.flatMap((path, index) => records[index] ? [[path, records[index].data]] : []),
         );
       } catch (error) {
         console.error("Impossibile leggere la cache locale delle assenze.", error);
       }
     }
 
-    hasCachedData = hasCachedData || Object.keys(cachedData).length > 0;
+    hasCachedData = hasCachedData || paths.some((path) => cachedData[path] !== undefined);
     for (const [path, data] of Object.entries(cachedData)) setEndpointData(path, data);
     loading = !hasCachedData;
     render();
@@ -474,9 +531,22 @@ const Absences = (() => {
       const response = await api(path);
       return responseData(response);
     };
+    const refreshLessons = () => {
+      fetchPath(lessonsPath).then((data) => {
+        if (currentOperation !== operation) return;
+        setEndpointData(lessonsPath, data);
+        if (!lessonData) throw new Error(lessonLoadError);
+        if (!document.getElementById("view-absences").hidden && !loading) render();
+      }).catch((error) => {
+        if (currentOperation !== operation) return;
+        lessonLoadError = error.message || "Impossibile caricare le lezioni.";
+        if (!document.getElementById("view-absences").hidden && !loading) render();
+      });
+    };
 
     if (hasCachedData) {
       pendingCacheData = null;
+      refreshLessons();
       for (const path of paths) {
         fetchPath(path).then((data) => {
           if (currentOperation !== operation) return;
@@ -492,6 +562,7 @@ const Absences = (() => {
       return;
     }
 
+    refreshLessons();
     try {
       const responses = await Promise.all(paths.map(async (path) => [path, await fetchPath(path)]));
       if (currentOperation !== operation) return;
@@ -515,6 +586,16 @@ const Absences = (() => {
   function setEndpointData(path, data) {
     if (path === "/api/absences") {
       events = eventItems(data);
+    } else if (path === "/api/lessons") {
+      const start = dateInputValue(data?.start);
+      const end = dateInputValue(data?.end);
+      if (!Array.isArray(data?.lessons) || !start || !end || start > end) {
+        lessonData = null;
+        lessonLoadError = "Il server ha restituito un orario delle lezioni non valido.";
+        return;
+      }
+      lessonData = data;
+      lessonLoadError = "";
     } else if (path === "/api/absences/justifications/config") {
       config = data;
     } else if (path === "/api/absences/justifications") {
@@ -750,6 +831,8 @@ const Absences = (() => {
   window.addEventListener("bv-api-cache-update", ({ detail }) => {
     if (detail.path === "/api/absences") {
       events = eventItems(detail.data);
+    } else if (detail.path === "/api/lessons") {
+      setEndpointData(detail.path, detail.data);
     } else if (detail.path === "/api/absences/justifications/config") {
       config = detail.data;
     } else if (detail.path === "/api/absences/justifications") {
@@ -760,7 +843,7 @@ const Absences = (() => {
 
     if (loading && pendingCacheData) pendingCacheData[detail.path] = detail.data;
     hasCachedData = true;
-    if (!document.getElementById("view-absences").hidden && !loading && !loadError) render();
+    if (!document.getElementById("view-absences").hidden && !loading) render();
   });
 
   return { open };
