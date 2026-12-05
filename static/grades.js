@@ -223,7 +223,7 @@ const Grades = (() => {
       });
       row.append(renderAverageBar(subject.average));
       row.append(el("span", "grade-subject-name", subject.subjectName || subject.subjectDesc || "Materia"));
-      row.append(el("span", "grade-subject-count", `${subject.grades.length} Voti`));
+      row.append(el("span", "grade-subject-count", `${subject.grades.length} ${subject.grades.length === 1 ? "voto" : "voti"}`));
       list.append(row);
     }
     if (!list.childElementCount) list.append(el("p", "grade-empty", "Nessun voto per questo periodo."));
@@ -471,7 +471,7 @@ const Grades = (() => {
     summary.append(renderRing(subject.average));
     const text = el("div", "grade-summary-text");
     text.append(el("h1", "", subject.subjectName || subject.subjectDesc || "Materia"));
-    text.append(el("p", "", `${subject.grades.length} Voti`));
+    text.append(el("p", "", `${subject.grades.length} ${subject.grades.length === 1 ? "voto" : "voti"}`));
     text.append(button("Calcola voto", "grade-calculator-open", () => openCalculator(subject)));
     summary.append(text);
     const kinds = renderKindAverages(subject.grades);

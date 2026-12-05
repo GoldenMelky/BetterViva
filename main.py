@@ -709,6 +709,20 @@ def validated_justification_body(body: JustificationIn) -> dict:
     return payload
 
 
+def justification_refused(error: requests.RequestException, action: str) -> None:
+    """Se ClasseViva rifiuta la richiesta (403, 400, 409, 422) lo dice chiaramente invece di un errore di rete.
+    Risponde 422: non è un problema di connessione, quindi l'app non mostra "Impossibile connettersi al server"."""
+    response = getattr(error, "response", None)
+    status = getattr(response, "status_code", None)
+    if status in (400, 403, 409, 422):
+        log.warning("absences: ClasseViva ha rifiutato la richiesta (%s): HTTP %s", action, status)
+    if status == 403:
+        raise HTTPException(422, f"ClasseViva non permette di {action} questa giustificazione da questo account. "
+                                 "Di solito la scuola la consente solo ai genitori o non l'ha attivata.")
+    if status in (400, 409, 422):
+        raise HTTPException(422, "ClasseViva ha rifiutato la richiesta: controlla date, causale e motivazione.")
+
+
 @app.post("/api/absences/justifications")
 def create_justification(body: JustificationIn, request: Request):
     """Crea una giustificazione per un'assenza, un ritardo o un'uscita."""
@@ -717,6 +731,10 @@ def create_justification(body: JustificationIn, request: Request):
     try:
         result = s["user"].crea_giustifica(payload)
         return result if result is not None else {"ok": True}
+    except requests.HTTPError as error:
+        justification_refused(error, "creare")
+        log.exception("absences: ClasseViva ha rifiutato la richiesta (creare)")
+        raise HTTPException(502, "ClasseViva non ha risposto correttamente. Riprova più tardi.")
     except (requests.RequestException, KeyError, ValueError, TypeError):
         log.exception("absences: errore nella creazione della giustificazione")
         raise HTTPException(502, "Impossibile creare la giustificazione. Riprova più tardi.")
@@ -732,6 +750,10 @@ def update_justification(evt_id: str, body: JustificationIn, request: Request):
     try:
         result = s["user"].modifica_giustifica(int(evt_id), payload)
         return result if result is not None else {"ok": True}
+    except requests.HTTPError as error:
+        justification_refused(error, "modificare")
+        log.exception("absences: ClasseViva ha rifiutato la richiesta (modificare)")
+        raise HTTPException(502, "ClasseViva non ha risposto correttamente. Riprova più tardi.")
     except (requests.RequestException, KeyError, ValueError, TypeError):
         log.exception("absences: errore nella modifica della giustificazione")
         raise HTTPException(502, "Impossibile modificare la giustificazione. Riprova più tardi.")
@@ -746,6 +768,10 @@ def delete_justification(evt_id: str, request: Request):
     try:
         result = s["user"].elimina_giustifica(int(evt_id))
         return result if result is not None else {"ok": True}
+    except requests.HTTPError as error:
+        justification_refused(error, "eliminare")
+        log.exception("absences: ClasseViva ha rifiutato la richiesta (eliminare)")
+        raise HTTPException(502, "ClasseViva non ha risposto correttamente. Riprova più tardi.")
     except (requests.RequestException, KeyError, ValueError, TypeError):
         log.exception("absences: errore nell'eliminazione della giustificazione")
         raise HTTPException(502, "Impossibile eliminare la giustificazione. Riprova più tardi.")

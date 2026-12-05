@@ -8,7 +8,6 @@ const Home = (() => {
   const WINDOW_SHIFT = 14;
   const INITIAL_PAST = 14;
   const WINDOW_EDGE = 7;
-  const MUTED = [183, 156, 158], WHITE = [246, 238, 238];
   const RELATIVE = ["Ieri", "Oggi", "Domani"];
   const WEEKDAYS = ["Domenica", "Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato"];
   const MONTHS = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
@@ -21,7 +20,8 @@ const Home = (() => {
   const ICON_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>';
   const ICON_PENCIL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 4 4 4"/><path d="M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/></svg>';
 
-  let sel, panels, list, toggle, todayButton;
+  const SCHOOL_DAY_END = 14;             // dopo quest'ora il riepilogo passa al prossimo giorno di scuola
+  let sel, panels, list, toggle, todayButton, nowBox, nowArgs = null;
   let items = [], sections = [], secDay = [], doneRefs = new Map(), eventsById = new Map();
   let windowStart = null, yearStart = null, yearEnd = null;
   let timetableData = null, homeData = null;
@@ -31,7 +31,6 @@ const Home = (() => {
   let touching = false, glideId = 0;     // dito appoggiato / animazione del selettore in corso
   const SETTLE_MS = 120;
 
-  const mix = (t) => `rgb(${MUTED.map((m, i) => Math.round(m + (WHITE[i] - m) * t)).join(",")})`;
   const clamp = (n) => Math.max(0, Math.min(items.length - 1, n));
   const isoDate = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
   // "Oggi" è la data del dispositivo, non quella dei dati: con la cache i dati possono essere di giorni fa
@@ -104,9 +103,7 @@ const Home = (() => {
       configuredColor = subjectConfig?._customColors?.[CUSTOM_COLOR_KEY];
     }
     if (HEX_COLOR_RE.test(configuredColor)) {
-      node.style.setProperty("--event-accent", configuredColor);
-      node.style.setProperty("--event-bg", configuredColor);
-      node.style.setProperty("--event-text", "#fff");
+      node.style.setProperty("--event-accent", configuredColor);   // il colore della materia è solo la barra a sinistra
       node.dataset.color = "";
     } else {
       node.dataset.color = SUBJECT_COLORS.has(configuredColor) ? configuredColor : "red";
@@ -138,7 +135,8 @@ const Home = (() => {
     const e = eventsById.get(ev.id) || ev;
     if (e.saving) return e.done;
     const want = !e.done;
-    e.saving = true; e.done = want; paintDone(e);
+    const refreshNow = () => { if (nowArgs) renderNow(...nowArgs); };   // il conteggio dei compiti da fare cambia
+    e.saving = true; e.done = want; paintDone(e); refreshNow();
     try {
       const res = await api(`/api/events/${e.id}/done`, {
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ done: want }),
@@ -146,7 +144,7 @@ const Home = (() => {
       if (!res.ok) throw new Error(res.status);
       return want;
     } catch (err) {
-      e.done = !want; paintDone(e);
+      e.done = !want; paintDone(e); refreshNow();
       if (err instanceof LoginRequired) { Sheet.close(); showLogin(err.message); }
       else {
         const status = document.getElementById("status");
@@ -281,11 +279,158 @@ const Home = (() => {
     return true;
   }
 
+  /* ---- riepilogo "adesso": cambia con l'ora del dispositivo ----
+     durante la mattina di un giorno con lezioni mostra oggi; poi il prossimo giorno di scuola
+     (o il primo con eventi), con i compiti ancora da fare e le verifiche/interrogazioni. */
+  function nowTarget(byDay, tt) {
+    const today = localToday();
+    if (new Date().getHours() < SCHOOL_DAY_END && lessonsOf(tt, today).length) return { date: today, isToday: true };
+    for (let i = 1; i <= 14; i++) {
+      const d = shiftDate(today, i);
+      if (yearEnd && d > yearEnd) break;
+      if (lessonsOf(tt, d).length || (byDay[key(d)] || []).length) return { date: d, isToday: false };
+    }
+    return null;
+  }
+
+  function chip(value, label, test = false) {
+    const box = line("span", test ? "now-chip is-test" : "now-chip", "");
+    box.append(line("strong", "", String(value)), document.createTextNode(` ${label}`));
+    return box;
+  }
+
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  function svgEl(tag, attrs) {
+    const n = document.createElementNS(SVG_NS, tag);
+    Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, v));
+    return n;
+  }
+
+  /* anello dei compiti svolti: quota dei compiti del giorno già segnati come fatti */
+  function ring(done, total) {
+    const pct = Math.round((done / total) * 100);
+    const box = line("div", "now-ring", "");
+    box.setAttribute("role", "img");
+    box.setAttribute("aria-label", `${done} compiti fatti su ${total}`);
+    const svg = svgEl("svg", { viewBox: "0 0 40 40", "aria-hidden": "true" });
+    svg.append(
+      svgEl("circle", { class: "now-ring-track", cx: "20", cy: "20", r: "18" }),
+      svgEl("circle", { class: "now-ring-fill", cx: "20", cy: "20", r: "18", pathLength: "100", "stroke-dasharray": `${pct} 100` }),
+    );
+    const text = line("span", "now-ring-text", "");
+    text.append(line("span", "now-ring-value", `${pct}%`), line("span", "now-ring-label", "compiti fatti"));
+    box.append(svg, text);
+    return box;
+  }
+
+  function renderNow(byDay, tt) {
+    if (!nowBox) return;
+    nowArgs = [byDay, tt];
+    const target = nowTarget(byDay, tt);
+    if (!target) { nowBox.hidden = true; nowBox.replaceChildren(); return; }
+    const { date, isToday } = target;
+    const relative = dayOffset(localToday(), date);
+    const events = byDay[key(date)] || [];
+    const tests = events.filter((e) => e.kind);
+    const homework = events.filter((e) => isHomework(e));
+    const todo = homework.filter((e) => !e.done);
+    const lessons = lessonsOf(tt, date);
+    const dayName = `${WEEKDAYS[date.getDay()].toLowerCase()} ${date.getDate()} ${MONTHS[date.getMonth()]}`;
+
+    const head = line("button", "now-head", "");
+    head.type = "button";
+    head.append(
+      line("span", "now-kicker", isToday ? "Oggi" : relative === 1 ? "Domani" : WEEKDAYS[date.getDay()]),
+      line("span", "now-date", dayName),
+    );
+    head.setAttribute("aria-label", `Apri ${isToday ? "oggi" : dayName} nell'agenda`);
+    head.addEventListener("click", () => { Analytics.feature("home_now_open", isToday ? "today" : "next"); goToDate(key(date)); });
+    const top = line("div", "now-top", "");
+    top.append(head);
+    if (homework.length) top.append(ring(homework.length - todo.length, homework.length));
+
+    const chips = line("div", "now-chips", "");
+    if (lessons.length) chips.append(chip(lessons.length, lessons.length === 1 ? "ora" : "ore"));
+    chips.append(chip(todo.length, todo.length === 1 ? "compito da fare" : "compiti da fare"));
+    if (tests.length) {
+      const label = tests.every((e) => e.kind === "interrogazione")
+        ? (tests.length === 1 ? "interrogazione" : "interrogazioni")
+        : (tests.length === 1 ? "verifica" : "verifiche");
+      chips.append(chip(tests.length, label, true));
+    }
+
+    const first = new Map();
+    lessons.forEach((l) => { if (!first.has(l.id)) first.set(l.id, l); });
+    const subjectName = (e) => first.get(e.subject_id)?.name || e.subject || "Evento";
+    // prima le prove, poi i compiti da fare, in ordine di ora
+    const queue = [...tests, ...todo]
+      .sort((a, b) => (!!b.kind - !!a.kind) || ((first.get(a.subject_id)?.hpos ?? 99) - (first.get(b.subject_id)?.hpos ?? 99)));
+
+    const stack = line("div", "now-stack", "");
+    const focus = line("article", "now-focus", "");
+    const lead = queue[0];
+    if (lead) {
+      colorSubject(focus, lead.subject_id, tt?.subjects);
+      const focusTop = line("div", "now-focus-top", "");
+      focusTop.append(
+        line("span", "", lead.kind ? "Da preparare" : "In primo piano"),
+        line("span", lead.kind ? "now-focus-kind is-test" : "now-focus-kind", lead.kind ? KIND[lead.kind] || lead.kind : "Compito"),
+      );
+      const foot = line("div", "now-focus-foot", "");
+      const open = line("button", "pill-primary now-focus-open", "Apri");
+      open.type = "button";
+      open.setAttribute("aria-label", `Apri ${subjectName(lead)}`);
+      open.addEventListener("click", () => { Analytics.feature("home_now_event", "focus"); EventSheet.showEvent(lead); });
+      foot.append(open);
+      const hour = first.get(lead.subject_id)?.hpos;
+      if (hour != null) {
+        const meta = line("span", "now-focus-meta", "");
+        const clock = svgEl("svg", { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "aria-hidden": "true" });
+        clock.append(svgEl("circle", { cx: "12", cy: "12", r: "9" }), svgEl("path", { d: "M12 7v5l3 2" }));
+        meta.append(clock, document.createTextNode(`${hour}° ora`));
+        foot.append(meta);
+      }
+      focus.append(focusTop, line("h3", "now-focus-title", subjectName(lead)));
+      if (lead.text) focus.append(line("p", "now-focus-text", lead.text));
+      focus.append(foot);
+    } else {
+      focus.classList.add("is-empty");
+      focus.append(
+        line("div", "now-focus-top", homework.length ? "Tutto fatto" : "Niente in programma"),
+        line("h3", "now-focus-title", homework.length ? "Compiti completati" : "Nessun compito sul registro"),
+      );
+    }
+    stack.append(focus);
+
+    const rest = queue.slice(1);
+    if (rest.length) {
+      const next = line("div", "now-next", "");
+      next.append(line("p", "now-next-label", "Poi"));
+      rest.slice(0, 3).forEach((e) => {
+        const row = line("button", "now-row", "");
+        row.type = "button";
+        colorSubject(row, e.subject_id, tt?.subjects);
+        row.append(line("span", "now-row-subject", subjectName(e)));
+        row.append(line("span", e.kind ? "now-row-kind is-test" : "now-row-kind", e.kind ? KIND[e.kind] || e.kind : "Compito"));
+        row.addEventListener("click", () => { Analytics.feature("home_now_event"); EventSheet.showEvent(e); });
+        next.append(row);
+      });
+      if (rest.length > 3) {
+        const more = rest.length - 3;
+        next.append(line("p", "now-more", more === 1 ? "e un'altra cosa nell'agenda" : `e altre ${more} cose nell'agenda`));
+      }
+      stack.append(next);
+    }
+
+    nowBox.replaceChildren(top, chips, stack);
+    nowBox.hidden = false;
+  }
+
   function paint(p) {
     items.forEach((el, i) => {
       const t = Math.max(0, 1 - Math.abs(i - p));
       el.style.transform = `scale(${SMALL + (1 - SMALL) * t})`;
-      el.style.color = mix(t);
+      el.style.setProperty("--t", t.toFixed(3));   // colore: da --muted (lontano) a --text (al centro), vedi .day
     });
   }
 
@@ -461,12 +606,14 @@ const Home = (() => {
       secDay.push(absoluteDay);
     });
     if (!sections.length) list.append(line("p", "evnone", "Nessun evento"));
+    renderNow(byDay, tt);
     driver = null;
     sel.scrollLeft = keep * SLOT;
     if (savedEventsScroll === null) view().snap(keep);
     else list.scrollTop = savedEventsScroll;
     paint(keep);
     Calendar.load(data);
+    window.dispatchEvent(new CustomEvent("bv-home-render"));   // la sezione Compiti si ridisegna con gli stessi dati
   }
 
   function ensureWindowForDay(absoluteDay) {
@@ -589,6 +736,7 @@ const Home = (() => {
     list = document.getElementById("evlist");
     toggle = document.getElementById("mode-toggle");
     todayButton = document.getElementById("today-button");
+    nowBox = document.getElementById("home-now");
 
     for (const [el, src] of [[sel, "sel"], [panels, "view"], [list, "view"]]) {
       el.addEventListener("scroll", () => { if (src === "sel" || el === view().el()) onScroll(src); }, { passive: true });
@@ -615,5 +763,8 @@ const Home = (() => {
   }
 
   document.addEventListener("DOMContentLoaded", init);
-  return { load, isHomework, toggleDone, goToToday, goToDate, openEventById };
+  // Dati già caricati (eventi + orario) per la sezione Compiti; null finché la home non li ha
+  const snapshot = () => homeData ? { events: homeData.events, tt: timetableData } : null;
+
+  return { load, isHomework, toggleDone, goToToday, goToDate, openEventById, snapshot, paintSubject: colorSubject };
 })();

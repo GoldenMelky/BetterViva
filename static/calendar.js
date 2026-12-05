@@ -18,15 +18,21 @@ const Calendar = (() => {
   };
   const key = (day) => `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
 
+  function todayMonth() {
+    const first = isoDate(renderedData.start), today = isoDate(renderedData.today);
+    return (today.getFullYear() - first.getFullYear()) * 12 + today.getMonth() - first.getMonth();
+  }
+
   function goToToday(smooth = true) {
     if (!scroll || !renderedData) return;
-    const first = isoDate(renderedData.start), today = isoDate(renderedData.today);
-    const monthIndex = (today.getFullYear() - first.getFullYear()) * 12 + today.getMonth() - first.getMonth();
-    goToMonth(monthIndex, smooth);
+    goToMonth(todayMonth(), smooth);
   }
 
   function goToMonth(index, smooth = true) {
     activeMonth = Math.max(0, Math.min(monthCount - 1, index));
+    // vista nascosta (larghezza 0): niente scroll, il mese resta quello giusto e si posiziona
+    // quando il calendario torna visibile (ResizeObserver in render)
+    if (!scroll.clientWidth) return paintMonthNav();
     const left = activeMonth * scroll.clientWidth;
     if (smooth) scroll.scrollTo({ left, behavior: "smooth" });
     else scroll.scrollLeft = left;
@@ -34,8 +40,13 @@ const Calendar = (() => {
   }
 
   function updateMonthNav() {
-    if (!scroll || !renderedData || !monthCount) return;
-    activeMonth = Math.max(0, Math.min(monthCount - 1, Math.round(scroll.scrollLeft / (scroll.clientWidth || 1))));
+    if (!scroll || !renderedData || !monthCount || !scroll.clientWidth) return;
+    activeMonth = Math.max(0, Math.min(monthCount - 1, Math.round(scroll.scrollLeft / scroll.clientWidth)));
+    paintMonthNav();
+  }
+
+  function paintMonthNav() {
+    if (!renderedData || !monthCount) return;
     const first = isoDate(renderedData.start);
     const month = new Date(first.getFullYear(), first.getMonth() + activeMonth, 1);
     monthTitle.textContent = `${MONTHS[month.getMonth()]} ${month.getFullYear()}`;
@@ -54,6 +65,7 @@ const Calendar = (() => {
       previousButton.addEventListener("click", () => { Analytics.feature("calendar_month_nav", "prev"); goToMonth(activeMonth - 1); });
       nextButton.addEventListener("click", () => { Analytics.feature("calendar_month_nav", "next"); goToMonth(activeMonth + 1); });
       window.addEventListener("resize", () => goToMonth(activeMonth, false));
+      if (window.ResizeObserver) new ResizeObserver(() => goToMonth(activeMonth, false)).observe(scroll);
     }
     if (data === renderedData) return;
 
@@ -126,13 +138,12 @@ const Calendar = (() => {
 
     document.getElementById("cal").hidden = false;
     renderedData = data;
-    updateMonthNav();
-    if (yearChanged) {
-      positionedYear = data.start;
-      requestAnimationFrame(() => goToToday(false));
-    } else if (previousMonth !== null) {
-      requestAnimationFrame(() => goToMonth(previousMonth, false));
-    }
+    // il mese da mostrare si decide subito: se arriva un secondo aggiornamento prima del prossimo
+    // fotogramma, deve ripartire da questo mese e non dalla posizione azzerata dal nuovo contenuto
+    activeMonth = Math.max(0, Math.min(monthCount - 1, yearChanged ? todayMonth() : previousMonth));
+    if (yearChanged) positionedYear = data.start;
+    paintMonthNav();
+    requestAnimationFrame(() => goToMonth(activeMonth, false));
   }
 
   return { load: render, goToToday };

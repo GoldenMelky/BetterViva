@@ -4,13 +4,13 @@
    - Il guscio dell'app viene servito subito dalla cache, anche offline.
    - All'avvio gli asset vengono confrontati con la rete; se cambiano, la pagina si ricarica.
    - /api/* non passa mai di qui: i dati personali sono gestiti in IndexedDB per account. */
-const CACHE = "betterviva-v20";
+const CACHE = "betterviva-v27";
 const SHELL = [
   "/",
-  "/static/style.css", "/static/theme.js", "/static/analytics.js", "/static/sheet.js", "/static/manual-events.js", "/static/home.js", "/static/grades.js", "/static/subjects.js", "/static/absences.js", "/static/noticeboard.js", "/static/notes.js", "/static/calendar.js", "/static/setup.js", "/static/settings.js", "/static/notifications.js", "/static/richtext.js", "/static/news.js", "/static/banners.js", "/static/app.js", "/static/install-prompt.js", "/static/pwa.js",
+  "/static/style.css", "/static/theme.js", "/static/analytics.js", "/static/sheet.js", "/static/manual-events.js", "/static/home.js", "/static/homework.js", "/static/grades.js", "/static/subjects.js", "/static/absences.js", "/static/noticeboard.js", "/static/notes.js", "/static/calendar.js", "/static/setup.js", "/static/settings.js", "/static/notifications.js", "/static/richtext.js", "/static/news.js", "/static/banners.js", "/static/app.js", "/static/install-prompt.js", "/static/pwa.js",
   "/static/manifest.webmanifest",
-  "/static/fonts/figtree-latin-400-normal.woff2",
-  "/static/icons/icon-192.png", "/static/icons/icon-512.png", "/static/icons/icon-maskable-512.png", "/static/icons/apple-touch-icon.png",
+  "/static/fonts/figtree-latin-400-normal.woff2", "/static/fonts/figtree-latin-wght-normal.woff2",
+  "/static/icons/favicon.svg", "/static/icons/icon-192.png", "/static/icons/icon-512.png", "/static/icons/icon-maskable-512.png", "/static/icons/apple-touch-icon.png",
   "/static/tutorial.gif",
 ];
 
