@@ -102,6 +102,7 @@ class LoginRequired extends Error {}
 
 let syncRequests = 0;
 let syncFailed = false;
+let syncServerError = false;   // il server ha risposto con un errore: la connessione c'è
 let lastSyncAt = null;
 let lastSyncSavedAt = 0;
 let connectionToastTimer = null;
@@ -183,9 +184,8 @@ function renderSyncStatus() {
   const updating = !offline && (syncRequests > 0 || !lastSyncAt);
   $("sync-spinner").classList.toggle("spinning", updating);
   if (offline) {
-    text.textContent = lastSyncAt
-      ? `Impossibile connettersi al server. Ultimo aggiornamento ${lastSyncLabel(lastSyncAt)}`
-      : "Impossibile connettersi al server.";
+    const reason = navigator.onLine && syncServerError ? "ClasseViva non risponde." : "Impossibile connettersi al server.";
+    text.textContent = lastSyncAt ? `${reason} Ultimo aggiornamento ${lastSyncLabel(lastSyncAt)}` : reason;
   } else if (updating) {
     text.textContent = "Aggiornamento…";
   } else {
@@ -194,17 +194,19 @@ function renderSyncStatus() {
 }
 
 async function requestWithStatus(request) {
-  if (syncRequests === 0) syncFailed = false;
+  if (syncRequests === 0) { syncFailed = false; syncServerError = false; }
   syncRequests++;
   renderSyncStatus();
   try {
     const response = await request();
     if (response.ok || response.status < 500) markSynced();
     else {
+      // il server risponde ma qualcosa è andato storto: non è un problema di connessione
       syncFailed = true;
-      showConnectionToast(navigator.onLine
-        ? "Impossibile connettersi al server."
-        : "Sei offline. Controlla la connessione.");
+      syncServerError = true;
+      showConnectionToast([502, 503, 504].includes(response.status)
+        ? "ClasseViva non risponde in questo momento. Riprova tra poco."
+        : "Il server ha avuto un problema. Riprova tra poco.");
     }
     return response;
   } catch (error) {
@@ -558,45 +560,14 @@ $("logo-button").addEventListener("click", () => {
   if (cacheScope) refreshCachedApiEndpoints();
 });
 
-const avatarViews = new Set(["home", "grades", "subjects", "absences", "noticeboard", "notes", "setup", "settings","debug"]);
-const menuViews = new Set(["home", "grades", "subjects", "absences", "noticeboard", "notes", "settings", "debug"]);
+const avatarViews = new Set(["home", "homework", "grades", "subjects", "absences", "noticeboard", "notes", "setup", "settings","debug"]);
+const menuViews = new Set(["home", "homework", "grades", "subjects", "absences", "noticeboard", "notes", "settings", "debug"]);
 
-// Menu: su schermi stretti è il pulsante flottante con le voci a icone; su tablet in orizzontale
-// (iPad) diventa una sidebar fissa e retraibile sotto la title bar
+// Menu: su schermi stretti è la barra delle schede in basso (Oggi, Voti, Materie, Bacheca, Altro);
+// su tablet in orizzontale (iPad) diventa una sidebar fissa e retraibile sotto la title bar
 const sidebarQuery = window.matchMedia("(min-width: 1024px) and (orientation: landscape)");
 
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-
-// Apertura/chiusura del pulsante flottante: le voci entrano a cascata dal basso e,
-// alla chiusura, ricadono verso il pulsante prima di sparire
-let fabTimer = 0;
-function setFabOpen(open) {
-  const menu = $("app-menu"), button = $("menu-button");
-  clearTimeout(fabTimer);
-  button.setAttribute("aria-expanded", String(open));
-  button.classList.toggle("is-open", open);
-  if (open) {
-    const items = [...menu.querySelectorAll(".menu-item:not(.menu-collapse):not([hidden])")];
-    items.forEach((item, i) => {
-      item.style.setProperty("--o", i);                    // ordine di uscita (dall'alto)
-      item.style.setProperty("--i", items.length - 1 - i); // ordine di entrata (dal pulsante)
-    });
-    menu.classList.remove("closing");
-    menu.hidden = false;
-    return;
-  }
-  if (menu.hidden) return;
-  if (reducedMotion.matches) {
-    menu.hidden = true;
-    return;
-  }
-  const count = menu.querySelectorAll(".menu-item:not(.menu-collapse):not([hidden])").length;
-  menu.classList.add("closing");
-  fabTimer = setTimeout(() => {
-    menu.hidden = true;
-    menu.classList.remove("closing");
-  }, 200 + count * 18);
-}
 
 // Sidebar: il cerchio rosso della voce attiva "cade a goccia" da una voce all'altra
 let dropY = null;
@@ -630,31 +601,54 @@ function placeMenuDrop(animate) {
 function syncMenuMode(view = currentView) {
   const menu = $("app-menu");
   const sidebar = sidebarQuery.matches && menuViews.has(view);
+  const tabbar = !sidebarQuery.matches && menuViews.has(view);
   const wasVisible = !menu.hidden;
   document.body.classList.toggle("has-sidebar", sidebar);
-  $("menu-button").hidden = sidebarQuery.matches || !menuViews.has(view);
+  document.body.classList.toggle("has-tabbar", tabbar);
+  let extraCurrent = false;
   for (const item of menu.querySelectorAll(".menu-item")) {
-    if (item.id === `menu-${view}`) item.setAttribute("aria-current", "page");
+    const current = item.id === `menu-${view}`;
+    if (current) item.setAttribute("aria-current", "page");
     else item.removeAttribute("aria-current");
+    if (current && item.classList.contains("menu-extra")) extraCurrent = true;
   }
-  if (sidebar) {
-    clearTimeout(fabTimer);
-    menu.classList.remove("closing");
-    menu.hidden = false;
-  } else if (!sidebarQuery.matches && menuViews.has(view)) {
-    setFabOpen(false);   // modalità pulsante: se era aperto si chiude con l'animazione
-  } else {
-    clearTimeout(fabTimer);
-    menu.classList.remove("closing");
-    menu.hidden = true;
-    $("menu-button").setAttribute("aria-expanded", "false");
-    $("menu-button").classList.remove("is-open");
-  }
+  // nella barra in basso le voci secondarie stanno sotto "Altro": la scheda resta evidenziata
+  if (tabbar && extraCurrent) $("menu-more").setAttribute("aria-current", "page");
+  menu.hidden = !sidebar && !tabbar;
   placeMenuDrop(wasVisible);
 }
 
+// "Altro": le voci secondarie del menu (assenze, note, impostazioni, feedback) in una scheda dal basso
+function openMoreSheet() {
+  Analytics.feature("menu_more_open");
+  const list = document.createElement("div");
+  list.className = "more-list";
+  const title = document.createElement("h2");
+  title.className = "sheet-title";
+  title.id = "more-title";
+  title.textContent = "Altro";
+  for (const item of $("app-menu").querySelectorAll(".menu-extra:not([hidden])")) {
+    const row = document.createElement("button");
+    row.type = "button";
+    row.className = "more-row";
+    if (item.getAttribute("aria-current") === "page") row.setAttribute("aria-current", "page");
+    const icon = item.querySelector(".menu-icon").cloneNode(true);
+    icon.className = "more-icon";
+    const label = document.createElement("span");
+    label.className = "more-label";
+    label.textContent = item.querySelector(".menu-label").textContent;
+    row.append(icon, label);
+    row.addEventListener("click", () => {
+      profileSheetAction = () => item.click();
+      Sheet.close();
+    });
+    list.append(row);
+  }
+  Sheet.open(title, list);
+  document.querySelector(".sheet").setAttribute("aria-labelledby", "more-title");
+}
+
 sidebarQuery.addEventListener("change", () => {
-  $("app-menu").hidden = true;   // cambio di modalità: niente animazioni di chiusura
   syncMenuMode();
   window.dispatchEvent(new Event("resize"));   // le viste a scorrimento (home, voti, calendario) ricalcolano le posizioni
 });
@@ -774,10 +768,10 @@ function show(view) {
   $("view-absences").hidden = view !== "absences";
   $("view-noticeboard").hidden = view !== "noticeboard";
   $("view-notes").hidden = view !== "notes";
+  $("view-homework").hidden = view !== "homework";
   $("view-debug").hidden = view !== "debug";
   $("avatar").hidden = !avatarViews.has(view);
   $("mode-toggle").hidden = view !== "home";
-  $("feedback-button").hidden = !avatarViews.has(view);
   $("notifications-button").hidden = !avatarViews.has(view);
   $("menu-debug").hidden = !debugMode;
   syncMenuMode(view);
@@ -908,7 +902,7 @@ function showLogin(message = "") {
 }
 
 // Viste con il pulsante home/indietro integrato (non home, accesso e setup)
-const backViews = ["subjects", "absences", "noticeboard", "notes", "settings", "debug"];
+const backViews = ["homework", "subjects", "absences", "noticeboard", "notes", "settings", "debug"];
 
 // Sotto-schermata = dettaglio di una materia (voti, materie): lì il pulsante diventa "indietro"
 function isSubScreen(view = currentView) {
@@ -918,6 +912,7 @@ function isSubScreen(view = currentView) {
 }
 
 const VIEW_TITLES = Object.freeze({
+  homework: "Compiti",
   subjects: "Materie",
   absences: "Assenze",
   noticeboard: "Bacheca",
@@ -983,6 +978,7 @@ function restoreView(view, state = null) {
   else if (view === "absences") Absences.open();
   else if (view === "noticeboard") Noticeboard.open();
   else if (view === "notes") Notes.open();
+  else if (view === "homework") Homework.open();
   else if (view === "settings") Settings.open(appBack);
   else if (view === "debug" && debugMode) {
     show("debug");
@@ -1123,7 +1119,8 @@ for (const view of backViews) {
   $(`view-${view}`).prepend(bar);
 }
 syncBackButton();
-$("feedback-button").addEventListener("click", () => {
+$("menu-more").addEventListener("click", openMoreSheet);
+$("menu-feedback").addEventListener("click", () => {
   Analytics.feature("feedback_open");
   $("feedback-dialog").showModal();
   $("feedback-message").focus();
@@ -1161,18 +1158,6 @@ $("feedback-form").addEventListener("submit", async (event) => {
     send.disabled = false;
   }
 });
-$("menu-button").addEventListener("click", (e) => {
-  Analytics.feature("menu_open");
-  const menu = $("app-menu");
-  setFabOpen(menu.hidden || menu.classList.contains("closing"));
-});
-document.addEventListener("click", (e) => {
-  if (sidebarQuery.matches) return;   // la sidebar resta sempre aperta
-  const menu = $("app-menu");
-  if (!menu.hidden && !menu.classList.contains("closing") && !menu.contains(e.target) && !e.target.closest(".menu-button")) {
-    setFabOpen(false);
-  }
-});
 const SIDEBAR_KEY = "bv-sidebar-collapsed";
 function setSidebarCollapsed(collapsed, save = true) {
   document.body.classList.toggle("sidebar-collapsed", collapsed);
@@ -1207,6 +1192,10 @@ $("menu-collapse").addEventListener("click", () => {
   Analytics.feature("sidebar_toggle", document.body.classList.contains("sidebar-collapsed") ? "collapsed" : "expanded");
 });
 $("menu-home").addEventListener("click", () => showHome());
+$("menu-homework").addEventListener("click", () => {
+  navigateTo("homework");
+  Homework.open();
+});
 $("menu-grades").addEventListener("click", () => {
   navigateTo("grades");
   Grades.open();

@@ -121,7 +121,6 @@ const Absences = (() => {
     root().append(tabs);
   }
 
-  // Ore perse nell'anno: assenze, uscite e ritardi (i ritardi brevi ABR1 sono in minuti)
   function totalAbsenceHours() {
     if (!lessonData) return null;
     const yearStart = dateInputValue(lessonData.start);
@@ -164,10 +163,79 @@ const Absences = (() => {
     return total;
   }
 
+  /* ---- Limite di legge: chi supera il 25% delle ore annue di lezione non è ammesso all'anno ----
+     Il monte ore è una stima: ore settimanali dell'orario × 33 settimane di scuola.
+     Le ore settimanali si possono correggere a mano (salvate sul dispositivo). */
+  const SCHOOL_WEEKS = 33;
+  const LIMIT_SHARE = 0.25;
+  const WEEKLY_KEY = "bv_weekly_hours";
+  let timetable = null;
+  let timetableRequested = false;
+
+  function savedWeeklyHours() {
+    try {
+      const value = Number(localStorage.getItem(WEEKLY_KEY));
+      return Number.isInteger(value) && value >= 10 && value <= 60 ? value : null;
+    } catch { return null; }
+  }
+
+  // Ore e giorni di lezione a settimana dall'orario (null se l'orario non c'è)
+  function timetableWeek() {
+    const tt = timetable || Home.snapshot()?.tt;
+    const cells = (tt?.cells || []).filter((c) => c.subject_id != null);
+    if (!cells.length) {
+      if (!timetableRequested) {
+        timetableRequested = true;
+        api("/api/timetable")
+          .then((res) => res.ok ? res.json() : null)
+          .then((data) => { if (data?.cells?.length) { timetable = data; render(); } })
+          .catch(() => { /* senza orario resta il totale ore */ });
+      }
+      return null;
+    }
+    return { hours: cells.length, days: new Set(cells.map((c) => c.weekday)).size };
+  }
+
+  function editWeeklyHours(current) {
+    Analytics.feature("absence_limit_edit");
+    const form = el("form", "absence-limit-form");
+    form.append(el("h2", "sheet-title", "Ore di lezione a settimana"));
+    form.append(el("p", "absence-limit-help",
+      "Servono per stimare il monte ore dell'anno. Le trovi sommando le ore di tutti i giorni dell'orario."));
+    const input = el("input", "absence-limit-input");
+    input.type = "number";
+    input.inputMode = "numeric";
+    input.min = "10";
+    input.max = "60";
+    input.step = "1";
+    input.required = true;
+    input.value = String(current || "");
+    input.setAttribute("aria-label", "Ore di lezione a settimana");
+    const actions = el("div", "absence-form-actions");
+    const reset = button("Usa l'orario", "absence-cancel", () => {
+      try { localStorage.removeItem(WEEKLY_KEY); } catch { /* archivio non disponibile */ }
+      Sheet.close();
+      render();
+    });
+    const save = el("button", "absence-submit", "Salva");
+    save.type = "submit";
+    actions.append(reset, save);
+    form.append(input, actions);
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      if (!form.reportValidity()) return;
+      try { localStorage.setItem(WEEKLY_KEY, String(Number(input.value))); } catch { /* archivio non disponibile */ }
+      Sheet.close();
+      render();
+    });
+    Sheet.open(form);
+    input.focus();
+  }
+
   function renderAnnualSummary() {
     const summary = el("section", "absence-annual-summary");
     const heading = el("div", "absence-annual-heading");
-    heading.append(el("h2", "", "Totale ore di assenza"));
+    heading.append(el("h2", "", "Limite assenze"));
     heading.append(el("span", "", "Anno scolastico corrente"));
     summary.append(heading);
 
@@ -176,6 +244,7 @@ const Absences = (() => {
       root().append(summary);
       return;
     }
+    const number = (value) => new Intl.NumberFormat("it-IT", { maximumFractionDigits: 1 }).format(value);
     const total = totalAbsenceHours();
     if (total === null) {
       summary.append(
@@ -192,14 +261,63 @@ const Absences = (() => {
       return;
     }
     const hours = Math.round(total * 10) / 10;
-    const label = `${new Intl.NumberFormat("it-IT", { maximumFractionDigits: 1 }).format(hours)} ${hours === 1 ? "ora" : "ore"}`;
+    const hoursLabel = `${number(hours)} ${hours === 1 ? "ora" : "ore"}`;
+    const yearStart = dateInputValue(lessonData.start);
+    const yearEnd = dateInputValue(lessonData.end);
     const annualEvents = events.filter((item) => {
       const date = eventDate(item);
       return date && date >= yearStart && date <= yearEnd;
     });
     const counts = [0, 1, 2].map((type) => annualEvents.filter((item) => typeOf(item) === type).length);
-    const note = `Assenze ${counts[0]} · Ritardi ${counts[1]} · Uscite ${counts[2]}`;
-    summary.append(el("strong", "absence-annual-value", label), el("p", "absence-annual-note", note));
+    const countsNote = `Assenze ${counts[0]} · Ritardi ${counts[1]} · Uscite ${counts[2]}`;
+
+    const week = timetableWeek();
+    const weekly = savedWeeklyHours() || week?.hours || null;
+    if (!weekly) {
+      // senza orario niente stima: solo il totale, e la possibilità di inserire le ore a mano
+      summary.append(el("strong", "absence-annual-value", hoursLabel), el("p", "absence-annual-note", countsNote));
+      summary.append(button("Calcola il limite del 25%", "absence-limit-edit", () => editWeeklyHours(null)));
+      root().append(summary);
+      return;
+    }
+
+    const annual = weekly * SCHOOL_WEEKS;
+    const max = annual * LIMIT_SHARE;
+    const used = Math.min(hours / max, 1);
+    const share = hours / annual * 100;
+    const level = used >= .85 ? "high" : used >= .6 ? "mid" : "low";
+    summary.dataset.level = level;
+
+    const value = el("p", "absence-limit-value");
+    value.append(el("strong", "", `${number(Math.round(share * 10) / 10)}%`), el("span", "", "delle ore dell'anno"));
+    summary.append(value);
+
+    const bar = el("div", "absence-limit-bar");
+    bar.setAttribute("role", "meter");
+    bar.setAttribute("aria-valuemin", "0");
+    bar.setAttribute("aria-valuemax", "25");
+    bar.setAttribute("aria-valuenow", String(Math.round(share * 10) / 10));
+    bar.setAttribute("aria-label", `Assenze: ${number(Math.round(share * 10) / 10)}% su un limite del 25%`);
+    const fill = el("span", "absence-limit-fill");
+    fill.style.setProperty("--used", String(used));
+    bar.append(fill);
+    const scale = el("div", "absence-limit-scale");
+    scale.append(el("span", "", "0%"), el("span", "", "limite 25%"));
+    summary.append(bar, scale);
+
+    const left = Math.max(0, Math.floor(max - hours));
+    const perDay = week?.days ? weekly / week.days : weekly / 6;
+    const daysLeft = Math.floor(left / perDay);
+    const message = hours >= max
+      ? `Hai superato il limite: ${hoursLabel} su un massimo di circa ${number(Math.round(max))}. Parlane con la scuola: alcune assenze possono rientrare nelle deroghe.`
+      : `Hai perso ${hoursLabel} su ${number(annual)}. Ti restano circa ${number(left)} ore, cioè ${daysLeft === 1 ? "1 giorno" : `${daysLeft} giorni`} di scuola.`;
+    summary.append(el("p", "absence-limit-message", message));
+    summary.append(el("p", "absence-annual-note", countsNote));
+
+    const foot = el("div", "absence-limit-foot");
+    foot.append(el("span", "", `Stima su ${weekly} ore a settimana × ${SCHOOL_WEEKS} settimane. Le deroghe (malattia certificata, sport…) non sono contate.`));
+    foot.append(button("Cambia", "absence-limit-edit", () => editWeeklyHours(weekly)));
+    summary.append(foot);
     root().append(summary);
   }
 
@@ -745,6 +863,7 @@ const Absences = (() => {
     form.addEventListener("submit", async (submitEvent) => {
       submitEvent.preventDefault();
       if (!form.reportValidity()) return;
+      const currentOperation = operation;   // se nel frattempo parte un altro caricamento, la risposta non chiude la scheda
       const evtType = selectedType;
       const payload = {
         evtType,

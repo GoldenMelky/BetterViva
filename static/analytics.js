@@ -14,7 +14,7 @@ const Analytics = (() => {
   const PREFS_KEY = "bv-analytics-prefs";
   const STATE_KEY = "bv-analytics-state";
   const ENDPOINT = "/api/a";
-  const BUILD = "v20";                 // tienilo uguale al numero di CACHE in sw.js
+  const BUILD = "v26";                 // tienilo uguale al numero di CACHE in sw.js
   const MAX_SENT = 3000;
   const FLUSH_MS = 5000;
   const REOPEN_MS = 30 * 60 * 1000;    // tornare nell'app dopo 30 minuti conta come una nuova apertura

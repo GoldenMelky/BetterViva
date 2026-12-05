@@ -13,7 +13,7 @@ const Theme = (() => {
     ["purple", "Viola", "#8a5cf0"], ["blue", "Blu", "#2f7bf0"], ["green", "Verde", "#1fa971"],
   ];
   const DEFAULT = { mode: "dark", accent: "red" };
-  const META_FALLBACK = { dark: "#0f0607", light: "#fcf3f3" };
+  const META_FALLBACK = { dark: "#0b0b0c", light: "#f2f2f5" };
   const root = document.documentElement;
   const scheme = window.matchMedia ? window.matchMedia("(prefers-color-scheme: light)") : null;
   let current = { ...DEFAULT };
