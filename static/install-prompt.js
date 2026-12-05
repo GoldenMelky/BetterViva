@@ -124,7 +124,9 @@ const InstallPrompt = (() => {
     dialog.setAttribute("aria-describedby", "install-prompt-description");
 
     const icon = el("div", "install-prompt-icon");
-    const svg = el("svg", null, null);
+    // l'icona va creata nel namespace SVG: con createElement("svg") il browser non la disegna
+    const SVG_NS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(SVG_NS, "svg");
     svg.setAttribute("viewBox", "0 0 24 24");
     svg.setAttribute("fill", "none");
     svg.setAttribute("stroke", "currentColor");
@@ -132,7 +134,15 @@ const InstallPrompt = (() => {
     svg.setAttribute("stroke-linecap", "round");
     svg.setAttribute("stroke-linejoin", "round");
     svg.setAttribute("aria-hidden", "true");
-    svg.innerHTML = '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>';
+    for (const [tag, attrs] of [
+      ["path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" }],
+      ["polyline", { points: "7 10 12 15 17 10" }],
+      ["line", { x1: "12", y1: "15", x2: "12", y2: "3" }],
+    ]) {
+      const part = document.createElementNS(SVG_NS, tag);
+      for (const [name, value] of Object.entries(attrs)) part.setAttribute(name, value);
+      svg.append(part);
+    }
     icon.append(svg);
 
     const title = el("h2", null, "Installa BetterViva");
