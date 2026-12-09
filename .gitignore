@@ -1,0 +1,28 @@
+# Dipendenze e build
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Variabili d'ambiente e credenziali (MAI versionare)
+.env
+.env.local
+.env.*.local
+
+# Cache locale di Vercel CLI
+.vercel
+
+# Log e file temporanei
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.DS_Store
+Thumbs.db
+
+# File di editor / IDE (opzionale)
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.vercel
