@@ -409,7 +409,7 @@ const Setup = (() => {
       });
       // Bottone colore personalizzato: tondo, sfondo arcobaleno sfumato, icona goccia
       const customBtn = button("subject-swatch subject-swatch-custom", "Scegli un colore personalizzato", () => {
-        openColorPicker(s.id, card, palette);
+        openColorPicker(s.id, card, palette, customBtn);
       });
       customBtn.setAttribute("role", "radio");
       const hasCustom = HEX_RE.test(config[s.id].color || "");
@@ -422,18 +422,24 @@ const Setup = (() => {
   }
 
   /* ---------- Color picker custom ---------- */
-  let cpState = { active: false, subjectId: null, card: null, palette: null, px: 140, py: 70 };
+  let cpState = { active: false, subjectId: null, card: null, palette: null, px: 140, py: 70, trigger: null, onKey: null };
 
-  function openColorPicker(subjectId, card, palette) {
+  function openColorPicker(subjectId, card, palette, trigger) {
     if (cpState.active) closeColorPicker();
-    cpState = { active: true, subjectId, card, palette, px: 140, py: 70 };
+    cpState = { active: true, subjectId, card, palette, px: 140, py: 70, trigger: trigger || null, onKey: null };
     const backdrop = document.createElement("div");
     backdrop.className = "color-picker-backdrop";
     backdrop.id = "color-picker-backdrop";
     const container = document.createElement("div");
     container.className = "color-picker-container";
+    // Dialog vero: ruolo ARIA con etichetta dal titolo; si chiude anche con Esc
+    // o click sul backdrop, come il selettore materia.
+    container.setAttribute("role", "dialog");
+    container.setAttribute("aria-modal", "true");
     const title = document.createElement("h2");
+    title.id = "color-picker-title";
     title.textContent = `Colore per ${nameOf(subjects.find((s) => s.id === subjectId))}`;
+    container.setAttribute("aria-labelledby", title.id);
     container.append(title);
     const canvasWrap = document.createElement("div");
     canvasWrap.className = "color-picker-canvas-wrap";
@@ -441,6 +447,10 @@ const Setup = (() => {
     canvas.className = "color-picker-canvas";
     canvas.width = 280;
     canvas.height = 280;
+    // Il canvas non è focusabile di serie: senza tabindex il focus iniziale non
+    // atterrava da nessuna parte e da tastiera non c'era modo di scegliere un colore.
+    canvas.tabIndex = 0;
+    canvas.setAttribute("aria-label", "Area di scelta del colore: frecce per muovere il punto, Invio per applicare, Esc per annullare");
     canvasWrap.append(canvas);
     container.append(canvasWrap);
     const indicator = document.createElement("div");
@@ -482,6 +492,11 @@ const Setup = (() => {
     container.append(actions);
     backdrop.append(container);
     document.body.append(backdrop);
+    // Chiusura da tastiera (Esc) e click sul backdrop (fuori dal contenitore)
+    const onKey = (e) => { if (e.key === "Escape") { e.stopPropagation(); closeColorPicker(); } };
+    cpState.onKey = onKey;
+    document.addEventListener("keydown", onKey, true);
+    backdrop.addEventListener("click", (e) => { if (e.target === backdrop) closeColorPicker(); });
     let painting = false;
     let rafPending = false;
     drawGradient(canvas);
@@ -544,12 +559,31 @@ const Setup = (() => {
     document.addEventListener("pointercancel", () => { painting = false; });
     canvas.addEventListener("touchmove", (e) => { if (painting && !usePointer) pick(e); }, { passive: false });
     canvas.addEventListener("touchend", () => { painting = false; });
+    // Da tastiera: le frecce muovono il punto di scelta (Shift = passi grandi),
+    // Invio/Spazio applicano il colore corrente.
+    canvas.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); applyBtn.click(); return; }
+      const step = e.shiftKey ? 28 : 6;
+      let { px, py } = cpState;
+      if (e.key === "ArrowLeft") px -= step;
+      else if (e.key === "ArrowRight") px += step;
+      else if (e.key === "ArrowUp") py -= step;
+      else if (e.key === "ArrowDown") py += step;
+      else return;
+      e.preventDefault();
+      cpState.px = Math.max(0, Math.min(canvas.width - 1, px));
+      cpState.py = Math.max(0, Math.min(canvas.height - 1, py));
+      renderFrame();
+    });
     requestAnimationFrame(() => canvas.focus({ preventScroll: true }));
   }
 
   function closeColorPicker() {
     const backdrop = document.getElementById("color-picker-backdrop");
     if (backdrop) backdrop.remove();
+    if (cpState.onKey) document.removeEventListener("keydown", cpState.onKey, true);
+    // Il focus torna al pulsante che ha aperto il picker (se ancora nel DOM)
+    if (cpState.trigger && document.contains(cpState.trigger)) cpState.trigger.focus({ preventScroll: true });
     cpState = { active: false, subjectId: null, card: null, palette: null };
   }
 
