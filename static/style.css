@@ -1,5 +1,4 @@
 @font-face { font-family: "Figtree"; src: url(/static/fonts/figtree-latin-400-normal.woff2) format("woff2"); font-weight: 400; font-display: swap; }
-@font-face { font-family: "Dongle";  src: url(/static/fonts/dongle-latin-400-normal.woff2) format("woff2");  font-weight: 400; font-display: swap; }
 
 
 
@@ -53,7 +52,7 @@ body {
 }
 .top-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; }
 .brand { display: flex; flex: 1; flex-direction: column; align-items: flex-start; min-width: 0; }
-.logo { font-family: "Dongle", sans-serif; font-size: 35px; line-height: 41px; color: rgba(255,255,255,.92); }
+.logo { font-family: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 35px; line-height: 41px; color: rgba(255,255,255,.92); }
 .logo-button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .logo-row { display: flex; align-items: center; gap: 8px; }
 .beta-badge {
