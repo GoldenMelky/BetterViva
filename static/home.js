@@ -279,6 +279,8 @@ const Home = (() => {
     return true;
   }
 
+  let ariaDay = -1;   // indice del giorno con aria-current: evito riscritture a ogni frame
+
   function paint(p) {
     items.forEach((el, i) => {
       const t = Math.max(0, 1 - Math.abs(i - p));
@@ -287,6 +289,16 @@ const Home = (() => {
       // così la striscia resta leggibile anche nel tema chiaro
       el.style.setProperty("--day-mix", `${Math.round(t * 100)}%`);
     });
+    // Stato ARIA del giorno selezionato: segue la posizione (arrotondata) del
+    // selettore, così un reader di schermo sa su quale giorno si sta leggendo.
+    const selected = Math.round(p);
+    if (selected !== ariaDay) {
+      items.forEach((el, i) => {
+        if (i === selected) el.setAttribute("aria-current", "date");
+        else el.removeAttribute("aria-current");
+      });
+      ariaDay = selected;
+    }
   }
 
   /* ---- sincronizzazione selettore ⇄ vista ----
@@ -432,6 +444,7 @@ const Home = (() => {
     const keep = Math.max(0, Math.min(visibleDays - 1, dayOffset(windowStart, selected)));
     sel.replaceChildren(); panels.replaceChildren(); list.replaceChildren();
     items = []; sections = []; secDay = []; doneRefs = new Map();
+    ariaDay = -1;   // i nuovi pulsanti non hanno ancora aria-current: la rimetterà paint()
     for (let i = 0; i < visibleDays; i++) {
       const d = dateAt(i), relativeDay = dayOffset(today, d);
       const labels = relativeDay >= -1 && relativeDay <= 1
