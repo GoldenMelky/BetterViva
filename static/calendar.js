@@ -11,6 +11,9 @@ const Calendar = (() => {
   const NAME = { verifica: "Verifica", interrogazione: "Interrogazione" };
   let scroll, months, monthTitle, previousButton, nextButton;
   let positionedYear = null, renderedData = null, activeMonth = 0, monthCount = 0;
+  // Mese da mostrare: se il calendario è nascosto (clientWidth 0) il
+  // posizionamento viene rimandato e applicato quando diventa visibile.
+  let desiredMonth = 0;
 
   const isoDate = (value) => {
     const [year, month, day] = value.split("-").map(Number);
@@ -26,7 +29,11 @@ const Calendar = (() => {
   }
 
   function goToMonth(index, smooth = true) {
-    activeMonth = Math.max(0, Math.min(monthCount - 1, index));
+    desiredMonth = Math.max(0, Math.min(monthCount - 1, index));
+    // Se il calendario è nascosto (clientWidth 0) il posizionamento non ha
+    // senso: lo rimando e lo applico quando la vista diventa visibile.
+    if (!scroll.clientWidth) return;
+    activeMonth = desiredMonth;
     const left = activeMonth * scroll.clientWidth;
     if (smooth) scroll.scrollTo({ left, behavior: "smooth" });
     else scroll.scrollLeft = left;
@@ -35,7 +42,12 @@ const Calendar = (() => {
 
   function updateMonthNav() {
     if (!scroll || !renderedData || !monthCount) return;
-    activeMonth = Math.max(0, Math.min(monthCount - 1, Math.round(scroll.scrollLeft / (scroll.clientWidth || 1))));
+    // Da nascosto (clientWidth 0) non ricalcolare da scrollLeft: terrei activeMonth
+    // all'ultimo mese reale, così il rinvio al ritorno in primo piano è corretto.
+    if (scroll.clientWidth) {
+      activeMonth = Math.max(0, Math.min(monthCount - 1, Math.round(scroll.scrollLeft / scroll.clientWidth)));
+      desiredMonth = activeMonth;   // segue anche lo scroll manuale dell'utente
+    }
     const first = isoDate(renderedData.start);
     const month = new Date(first.getFullYear(), first.getMonth() + activeMonth, 1);
     monthTitle.textContent = `${MONTHS[month.getMonth()]} ${month.getFullYear()}`;
@@ -54,6 +66,14 @@ const Calendar = (() => {
       previousButton.addEventListener("click", () => { Analytics.feature("calendar_month_nav", "prev"); goToMonth(activeMonth - 1); });
       nextButton.addEventListener("click", () => { Analytics.feature("calendar_month_nav", "next"); goToMonth(activeMonth + 1); });
       window.addEventListener("resize", () => goToMonth(activeMonth, false));
+      // Il calendario può essere renderizzato mentre Home è nascosta (dati in cache
+      // che arrivano in background): a quel punto clientWidth vale 0 e il mese non
+      // si posiziona. Appena diventa visibile, porto in scena il mese desiderato.
+      new IntersectionObserver((entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        if (Math.round(scroll.scrollLeft / (scroll.clientWidth || 1)) !== desiredMonth) goToMonth(desiredMonth, false);
+        updateMonthNav();
+      }).observe(scroll);
     }
     if (data === renderedData) return;
 
@@ -65,7 +85,7 @@ const Calendar = (() => {
 
     const first = isoDate(data.start), last = isoDate(data.end), today = data.today;
     const yearChanged = positionedYear !== data.start;
-    const previousMonth = yearChanged ? null : activeMonth;
+    const previousMonth = yearChanged ? null : desiredMonth;
     months.replaceChildren();
     monthCount = 0;
 
