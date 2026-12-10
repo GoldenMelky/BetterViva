@@ -50,8 +50,13 @@ body {
   background: radial-gradient(120% 140% at 0% 0%, var(--red-hi), var(--red-mid) 45%, var(--red-low));
   border-radius: 0 0 var(--radius) var(--radius);
 }
-.top-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; }
-.brand { display: flex; flex: 1; flex-direction: column; align-items: flex-start; min-width: 0; }
+.top-row { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; width: 100%; min-height: 48px; }
+/* Il badge BETA vive accanto al logo: su schermi stretti la riga non conteneva
+   logo + badge + tre pulsanti e il badge finiva schiacciato sotto i pulsanti
+   (issue 20 del report QA). Con il wrap il brand resta per primo (logo + badge
+   per intero) e i pulsanti scivolano su una seconda riga a destra; su schermi
+   larghi la disposizione a una riga resta identica a prima. */
+.brand { display: flex; flex: 1 1 auto; flex-direction: column; align-items: flex-start; min-width: 0; }
 .logo { font-family: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 35px; line-height: 41px; color: rgba(255,255,255,.92); }
 .logo-button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .logo-row { display: flex; align-items: center; gap: 8px; }
