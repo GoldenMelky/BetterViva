@@ -11,6 +11,7 @@ const Calendar = (() => {
   const NAME = { verifica: "Verifica", interrogazione: "Interrogazione" };
   let scroll, months, monthTitle, previousButton, nextButton;
   let positionedYear = null, renderedData = null, activeMonth = 0, monthCount = 0;
+  let monthSections = [];   // le <section class="cal-month"> renderizzate, in ordine
   // Mese da mostrare: se il calendario è nascosto (clientWidth 0) il
   // posizionamento viene rimandato e applicato quando diventa visibile.
   let desiredMonth = 0;
@@ -53,6 +54,19 @@ const Calendar = (() => {
     monthTitle.textContent = `${MONTHS[month.getMonth()]} ${month.getFullYear()}`;
     previousButton.disabled = activeMonth === 0;
     nextButton.disabled = activeMonth === monthCount - 1;
+    updateInert();
+  }
+
+  // I mesi fuori dal viewport del carosello non devono essere raggiungibili: senza
+  // inert il Tab attraversa ~273 celle di giorni invisibili e uno screen reader
+  // legge mesi senza contesto. Il mese attivo resta interattivo.
+  function updateInert() {
+    monthSections.forEach((section, index) => {
+      const fuori = index !== activeMonth;
+      if (fuori === section.hasAttribute("inert")) return;   // già a posto: niente scritture inutili
+      if (fuori) section.setAttribute("inert", "");
+      else section.removeAttribute("inert");
+    });
   }
 
   function render(data) {
@@ -88,6 +102,7 @@ const Calendar = (() => {
     const previousMonth = yearChanged ? null : desiredMonth;
     months.replaceChildren();
     monthCount = 0;
+    monthSections = [];
 
     for (let month = new Date(first.getFullYear(), first.getMonth(), 1);
       month <= last;
@@ -141,6 +156,7 @@ const Calendar = (() => {
       }
       monthSection.append(grid);
       months.append(monthSection);
+      monthSections.push(monthSection);
       monthCount++;
     }
 
