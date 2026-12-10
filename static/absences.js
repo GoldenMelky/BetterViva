@@ -193,6 +193,10 @@ const Absences = (() => {
     }
     const hours = Math.round(total * 10) / 10;
     const label = `${new Intl.NumberFormat("it-IT", { maximumFractionDigits: 1 }).format(hours)} ${hours === 1 ? "ora" : "ore"}`;
+    // yearStart/yearEnd sono locali di totalAbsenceHours(): qui li ricalcolo
+    // (total !== null garantisce che lessonData e le due date siano validi)
+    const yearStart = dateInputValue(lessonData.start);
+    const yearEnd = dateInputValue(lessonData.end);
     const annualEvents = events.filter((item) => {
       const date = eventDate(item);
       return date && date >= yearStart && date <= yearEnd;
