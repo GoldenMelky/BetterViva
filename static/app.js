@@ -73,12 +73,24 @@ function isValidUsername(username) {
   return USERNAME_CODE_RE.test(username) || USERNAME_EMAIL_RE.test(username);
 }
 
-// Frase che spiega cosa manca, per i casi più comuni (di solito la lettera finale)
+// Frase che spiega cosa manca: i tre casi più comuni (di solito la lettera
+// finale) più un suggerimento per ogni altra forma, così il dialogo di aiuto
+// non resta mai muto (es. 7 cifre → hint vuoto).
 function usernameHint(username) {
-  if (/^[A-Za-z][0-9]{8}$/.test(username)) return "Sembra che manchi la lettera finale.";
-  if (/^[0-9]{8}[A-Za-z]$/.test(username)) return "Sembra che manchi la lettera iniziale.";
-  if (/^[0-9]{8}$/.test(username)) return "Sembra che manchino la lettera iniziale e quella finale.";
-  return "";
+  const value = username.trim();
+  if (!value) return "";
+  if (/^[A-Za-z][0-9]{8}$/.test(value)) return "Sembra che manchi la lettera finale.";
+  if (/^[0-9]{8}[A-Za-z]$/.test(value)) return "Sembra che manchi la lettera iniziale.";
+  if (/^[0-9]{8}$/.test(value)) return "Sembra che manchino la lettera iniziale e quella finale.";
+  // solo cifre ma quantità sbagliata (es. 7 o 9 cifre)
+  if (/^[0-9]+$/.test(value)) return `Il codice utente ha 8 cifre: ne hai inserite ${value.length}.`;
+  // solo lettere: nel codice utente le cifre sono 8
+  if (/^[A-Za-z]+$/.test(value)) return "Il codice utente contiene 8 numeri: qui non c'è nessuna cifra.";
+  // sembra un'email ma il formato non è completo
+  if (value.includes("@")) return "Sembra un'email ma il formato non è valido: controlla la chiocciola e il dominio dopo il punto.";
+  // lettere e cifre ma non nel formato atteso (es. 7 cifre con la lettera)
+  if (/[0-9]/.test(value)) return "Il codice utente è una lettera, 8 numeri e una lettera finale: ricontrolla di averlo copiato per intero.";
+  return "Il formato non è riconosciuto: il codice utente è una lettera, 8 numeri e una lettera finale, oppure la tua email.";
 }
 
 function showUsernameHelp(username = "") {
