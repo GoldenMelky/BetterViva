@@ -1126,13 +1126,24 @@ syncBackButton();
 $("feedback-button").addEventListener("click", () => {
   Analytics.feature("feedback_open");
   $("feedback-dialog").showModal();
+  syncFeedbackSend();
   $("feedback-message").focus();
 });
+// Con la textarea vuota il submit nativo (`required`) mostra solo una bubble
+// che in alcuni contesti non è osservabile: l'utente non capiva se il pulsante
+// era rotto o se il messaggio era partito. "Invia" resta disabilitato finché
+// non c'è un messaggio (CSS .feedback-actions button:disabled), e si riattiva
+// al primo carattere.
+function syncFeedbackSend() {
+  $("feedback-send").disabled = !$("feedback-message").value.trim();
+}
+$("feedback-message").addEventListener("input", syncFeedbackSend);
 $("username-help-close").addEventListener("click", () => $("username-help-dialog").close());
 $("feedback-close").addEventListener("click", () => $("feedback-dialog").close());
 $("feedback-dialog").addEventListener("close", () => {
   $("feedback-form").reset();
   $("feedback-status").textContent = "";
+  syncFeedbackSend();
 });
 $("feedback-form").addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -1158,7 +1169,8 @@ $("feedback-form").addEventListener("submit", async (event) => {
       ? "Sessione scaduta. Accedi di nuovo."
       : error.message || "Impossibile inviare il feedback. Riprova.";
   } finally {
-    send.disabled = false;
+    // dopo un invio riuscito la textarea è vuota: il pulsante resta disabilitato
+    syncFeedbackSend();
   }
 });
 $("menu-button").addEventListener("click", (e) => {
