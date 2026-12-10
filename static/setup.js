@@ -680,6 +680,28 @@ const Setup = (() => {
     }
     list.setAttribute("role", "listbox");
 
+    // Pattern ARIA listbox: le frecce muovono l'opzione attiva. Le voci sono <button>
+    // (quindi navigabili col solo Tab), ma da tastiera "tradizionale" le frecce
+    // sembravano rotte: ArrowUp/ArrowDown/Home/End spostano il focus tra le opzioni,
+    // saltando i titoli di sezione (che non sono role=option).
+    const onListKey = (e) => {
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== "Home" && e.key !== "End") return;
+      const opts = [...list.querySelectorAll('[role="option"]')];
+      const idx = opts.indexOf(document.activeElement);
+      if (idx === -1) return;                       // il focus non è su una voce: non interferire
+      e.preventDefault();                           // niente scroll della pagina con le frecce
+      const next = e.key === "Home" ? 0
+        : e.key === "End" ? opts.length - 1
+        : e.key === "ArrowDown" ? Math.min(opts.length - 1, idx + 1)
+        : Math.max(0, idx - 1);
+      const target = opts[next];
+      if (target && target !== document.activeElement) {
+        target.focus({ preventScroll: true });
+        target.scrollIntoView({ block: "nearest" });
+      }
+    };
+    list.addEventListener("keydown", onListKey);
+
     panel.append(head, list);
     backdrop.append(panel);
     backdrop.addEventListener("click", (e) => { if (e.target === backdrop) close(true); });
