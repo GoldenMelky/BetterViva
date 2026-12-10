@@ -2564,6 +2564,11 @@ body.auth-flow > main {
   body.has-sidebar .menu-collapse .menu-icon { background: transparent; }
   body.has-sidebar .menu-collapse svg { transition: transform .2s ease; }
   body.has-sidebar.sidebar-collapsed .menu-collapse svg { transform: rotate(180deg); }
+  /* Da collassata, l'unica via per ri-espandere è questo pulsante: deve sembrare
+     un pulsante vero (stesso cerchio delle altre voci, colore pieno), non un'icona
+     decorativa opaca — altrimenti l'affordance non è chiara. */
+  body.has-sidebar.sidebar-collapsed .menu-collapse { color: var(--soft); }
+  body.has-sidebar.sidebar-collapsed .menu-collapse .menu-icon { background: var(--surface-2); }
   body.has-sidebar.sidebar-collapsed .menu-label { max-width: 0; opacity: 0; }
   /* cerchio della voce attiva: si sposta con un'animazione a goccia (vedi placeMenuDrop in app.js) */
   .menu-drop {
