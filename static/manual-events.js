@@ -182,6 +182,23 @@ const ManualEvents = (() => {
     if (cacheScope) await refreshCachedApi("/api/events", cacheScope, {}, true);
   }
 
+  // min/max del campo data dall'anno scolastico che il server usa per gli eventi
+  // (start/end in /api/events): senza limiti si poteva scegliere una data fuori
+  // anno, che poi non veniva mostrata in nessuna vista. Se la lettura fallisce il
+  // campo resta libero: la validazione lato server rifiuta comunque con un errore.
+  async function applySchoolYearBounds() {
+    try {
+      const response = await api("/api/events");
+      const data = await response.json().catch(() => ({}));
+      if (typeof data.start === "string" && typeof data.end === "string") {
+        date.min = data.start;
+        date.max = data.end;
+      }
+    } catch (error) {
+      // confini non disponibili: niente min/max, la validazione resta lato server
+    }
+  }
+
   function showError(error) {
     if (error instanceof LoginRequired) {
       Sheet.close();
@@ -213,7 +230,10 @@ const ManualEvents = (() => {
     Sheet.open(form);
     Analytics.feature(editing ? "manual_event_edit_open" : "manual_event_open");
     try {
-      await loadSubjects(subjectId ?? editing?.subject_id ?? null);
+      await Promise.all([
+        loadSubjects(subjectId ?? editing?.subject_id ?? null),
+        applySchoolYearBounds(),
+      ]);
       status.textContent = "";
       subject.focus();
     } catch (error) {
@@ -232,6 +252,14 @@ const ManualEvents = (() => {
     if (!subject.value) {
       status.textContent = "Seleziona una materia.";
       subject.focus();
+      return;
+    }
+    // Data fuori dall'anno scolastico: messaggio esplicito nello status invece
+    // del solo bubble nativo di reportValidity (poco affidabile dentro la sheet);
+    // il confronto funziona perché le date sono in formato ISO (YYYY-MM-DD).
+    if ((date.min && date.value < date.min) || (date.max && date.value > date.max)) {
+      status.textContent = "La data è fuori dall'anno scolastico corrente: scegli un giorno tra settembre e agosto.";
+      date.focus();
       return;
     }
     if (!form.reportValidity()) return;

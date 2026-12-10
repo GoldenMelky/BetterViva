@@ -847,6 +847,12 @@ def set_event_done(event_id: str, body: DoneIn, request: Request):
 
 
 def manual_event_data(body: ManualEventIn, s: dict) -> dict:
+    # /api/events mostra solo gli eventi dell'anno scolastico corrente: una data
+    # fuori anno veniva salvata (200) ma non compariva nessuna parte. Rifiuto
+    # subito con un errore chiaro, così l'utente non riceve un "salvato" falso.
+    start, end = timetable.school_year_bounds(date.today())
+    if not start <= body.date <= end:
+        raise HTTPException(422, "La data è fuori dall'anno scolastico corrente: scegli un giorno tra settembre e agosto.")
     if any(day < 0 or day > 6 for day in body.repeat_weekdays):
         raise HTTPException(422, "Giorno della settimana non valido.")
     if len(set(body.repeat_weekdays)) != len(body.repeat_weekdays):
