@@ -1780,6 +1780,8 @@ body.auth-flow > main {
 }
 #view-setup .subject-name:focus { outline: none; border-bottom-color: var(--subject-color); }
 .subject-name-field small { display: block; overflow: hidden; margin-top: 3px; color: var(--auth-dim); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+/* Nome materia svuotato: l'avviso deve leggersi tutto (a capo) ed essere distinto dagli altri hint */
+.subject-name-field small.is-empty { color: var(--error); white-space: normal; }
 .lab-switch { display: flex; flex: 0 0 auto; flex-direction: column; align-items: center; gap: 4px; padding: 2px; }
 .lab-switch { border: 0; color: inherit; background: transparent; font: inherit; cursor: pointer; }
 .lab-track { position: relative; width: 42px; height: 24px; border: 1px solid var(--auth-line); border-radius: 12px; background: var(--auth-surface-2); }

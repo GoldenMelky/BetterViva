@@ -366,6 +366,16 @@ const Setup = (() => {
       name.spellcheck = false;
       name.setAttribute("aria-label", `Nome per ${s.name}`);
       name.title = s.name;
+      const registryHint = el("small", null, `Dal registro: ${s.name}`);
+      // Un nome svuotato non viene salvato (al server torna il nome del registro):
+      // avviso subito l'utente, altrimenti la modifica sembra ignorata in silenzio.
+      const updateNameHint = () => {
+        const empty = !name.value.trim();
+        registryHint.textContent = empty
+          ? "Campo vuoto: verrà usato il nome del registro."
+          : `Dal registro: ${s.name}`;
+        registryHint.classList.toggle("is-empty", empty);
+      };
       name.addEventListener("input", () => {
         editedNames.add(s.id);
         config[s.id].name = name.value;
@@ -373,9 +383,11 @@ const Setup = (() => {
         colorButton.setAttribute("aria-label", `Scegli il colore per ${nameOf(s)}`);
         lab.setAttribute("aria-label", `Laboratorio per ${nameOf(s)}`);
         palette.setAttribute("aria-label", `Colore di ${nameOf(s)}`);
+        updateNameHint();
         dirty = true;
       });
-      field.append(name, el("small", null, `Dal registro: ${s.name}`));
+      field.append(name, registryHint);
+      updateNameHint();
 
       const lab = button("lab-switch", `Laboratorio per ${nameOf(s)}`, () => {
         config[s.id].lab = !config[s.id].lab;
