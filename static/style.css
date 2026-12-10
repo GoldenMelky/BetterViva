@@ -2376,10 +2376,12 @@ body.auth-flow > main {
 .subject-average-card:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 
 /* Banner temporanei (banners.js) */
+/* Il gruppo parte SOTTO l'header (sticky, la cui altezza è in --header-h):
+   a top: 0 copriva titolo, avatar e tab Orario/Eventi (issue 18 del report QA). */
 .banner-stack {
-  position: fixed; top: 0; left: 0; right: 0; z-index: 80;
+  position: fixed; top: var(--header-h, 96px); left: 0; right: 0; z-index: 80;
   display: flex; flex-direction: column; align-items: center; gap: 8px;
-  padding: calc(env(safe-area-inset-top, 0px) + 10px) 12px 0; pointer-events: none;
+  padding: 10px 12px 0; pointer-events: none;
 }
 .banner {
   position: relative; display: flex; align-items: stretch; width: min(100%, 460px);
