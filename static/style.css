@@ -1023,6 +1023,10 @@ button.primary { padding: 11px 22px; font: inherit; font-size: 1rem; color: var(
 }
 .menu-button svg { width: 26px; height: 26px; }
 .menu-button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+/* Il FAB resta flottante in basso a destra e a fine scroll copriva l'ultima
+   riga del calendario (issue 19 del report QA): main lascia sotto di sé lo
+   spazio del pulsante (20px di offset + 52px di altezza + margine). */
+body:not(.has-sidebar) main { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 96px); }
 /* Menu a icone: etichetta a sinistra, pallino con l'icona a destra, sopra il pulsante flottante */
 .app-menu {
   position: fixed; right: calc(max(22px, calc((100vw - var(--page-w)) / 2 + 22px)) + 4px);
