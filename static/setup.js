@@ -973,14 +973,32 @@ const Setup = (() => {
     previewHead.append(logo, el("b", null, "BetterViva"), el("span", "theme-preview-avatar"));
     preview.append(previewHead);
     const lessonList = el("div", "theme-preview-body");
-    subjects.slice(0, 2).forEach((subject, index) => {
-      const lesson = el("div", "theme-preview-lesson");
-      lesson.style.setProperty("--subject-color", subjectColor(config[subject.id].color));
-      lesson.append(el("span", "setup-hour-number", `${index + 1}°`),
-        el("b", null, nameOf(subject)),
-        index === 1 && config[subject.id].lab ? el("span", "theme-lab-tag", "LAB") : el("span"));
-      lessonList.append(lesson);
-    });
+    // L'anteprima mostra le prime due lezioni reali scelte al passo 2 (ordinate
+    // per giorno e ora): il campionario fisso non corrispondeva mai ai dati
+    // dell'utente e faceva sembrare l'app "sbagliata" fin dall'inizio.
+    const realLessons = Object.keys(picks)
+      .filter((key) => picks[key])
+      .sort((a, b) => {
+        const [aw, ah] = a.split("-").map(Number);
+        const [bw, bh] = b.split("-").map(Number);
+        return aw === bw ? ah - bh : aw - bw;
+      })
+      .slice(0, 2);
+    if (realLessons.length) {
+      realLessons.forEach((key) => {
+        const [wd, hour] = key.split("-").map(Number);
+        const [id, lab] = picks[key].split(":");
+        const subject = subjects.find((s) => String(s.id) === id);
+        const lesson = el("div", "theme-preview-lesson");
+        if (subject) lesson.style.setProperty("--subject-color", subjectColor(config[subject.id].color));
+        lesson.append(el("span", "setup-hour-number", `${hour}ª`),
+          el("b", null, subject ? `${(DAYS[wd] || "").slice(0, 3)} · ${nameOf(subject)}` : "Lezione"),
+          lab ? el("span", "theme-lab-tag", "LAB") : el("span"));
+        lessonList.append(lesson);
+      });
+    } else {
+      lessonList.append(el("p", "theme-preview-free", "Nessuna lezione impostata: potrai aggiungerla in un secondo momento dalle impostazioni."));
+    }
     preview.append(lessonList);
     root.append(preview);
 
