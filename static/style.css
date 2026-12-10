@@ -2247,6 +2247,7 @@ body.auth-flow > main {
 .install-prompt-error {
   margin: 8px 0 0; color: var(--error); font-size: .82rem; text-align: center;
 }
+.install-prompt-error.install-prompt-soft { color: var(--soft); }
 .install-prompt-actions {
   display: flex; flex-direction: column; gap: 8px; margin-top: 24px;
 }

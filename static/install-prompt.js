@@ -12,8 +12,9 @@ const InstallPrompt = (() => {
 
   let deferredPrompt = null;
   let backdrop = null;
-  let dismissed = false;
-  let installEligible = false;
+  let dismissed = false;          // "Non chiederlo più": salvato in IndexedDB, permanente
+  let sessionDismissed = false;   // "Più tardi": vale solo per questa sessione
+  let pending = false;            // prompt in attesa che l'utente lasci una vista critica
 
   console.log("[InstallPrompt] modulo caricato");
 
@@ -59,14 +60,25 @@ const InstallPrompt = (() => {
     }
   }
 
+  // Login e setup sono flussi critici: il modale non deve coprirli (né i campi di
+  // accesso né il wizard né il menu). Il prompt resta in attesa e parte quando
+  // l'utente esce da quelle viste.
+  const viewOpen = (id) => { const node = $(id); return !!node && !node.hidden; };
+  const inCriticalView = () => viewOpen("view-login") || viewOpen("view-setup");
+
   function show() {
-    console.log("[InstallPrompt] show dismissed=" + dismissed + " deferred=" + !!deferredPrompt + " standalone=" + isStandalone());
-    if (dismissed) {
+    console.log("[InstallPrompt] show dismissed=" + dismissed + " session=" + sessionDismissed + " deferred=" + !!deferredPrompt + " standalone=" + isStandalone());
+    if (dismissed || sessionDismissed) {
       console.log("[InstallPrompt] show ESCI: utente gia rifiutato");
       return;
     }
     if (isStandalone()) {
       console.log("[InstallPrompt] show ESCI: gia installata");
+      return;
+    }
+    if (inCriticalView()) {
+      console.log("[InstallPrompt] show in attesa: vista critica (login/setup)");
+      pending = true;
       return;
     }
     if (!deferredPrompt) {
@@ -76,13 +88,10 @@ const InstallPrompt = (() => {
         showFallback();
         return;
       }
+      // Su Chromium l'installazione arriva con beforeinstallprompt; se non arriva
+      // non c'è nulla da offrire, quindi non mostro il modale (il vecchio fallback
+      // a 10 s mostrava un invito senza pulsante "Installa": non onorabile).
       window.addEventListener("beforeinstallprompt", onBeforeInstallPrompt, { once: true });
-      setTimeout(() => {
-        console.log("[InstallPrompt] timeout 10s dismissed=" + dismissed + " deferred=" + !!deferredPrompt + " backdrop=" + !!backdrop + " eligible=" + installEligible);
-        if (!dismissed && !deferredPrompt) {
-          showFallback();
-        }
-      }, 10000);
       return;
     }
     console.log("[InstallPrompt] show mostro prompt immediato");
@@ -93,12 +102,33 @@ const InstallPrompt = (() => {
     console.log("[InstallPrompt] beforeinstallprompt ricevuto");
     e.preventDefault();
     deferredPrompt = e;
-    installEligible = true;
-    if (!dismissed && !backdrop) {
-      console.log("[InstallPrompt] beforeinstallprompt mostro prompt");
-      buildBackdrop();
-    } else {
-      console.log("[InstallPrompt] beforeinstallprompt salto dismissed=" + dismissed + " backdrop=" + !!backdrop);
+    if (dismissed || sessionDismissed || backdrop) {
+      console.log("[InstallPrompt] beforeinstallprompt salto dismissed=" + dismissed + " session=" + sessionDismissed + " backdrop=" + !!backdrop);
+      return;
+    }
+    if (inCriticalView()) {
+      pending = true;
+      return;
+    }
+    console.log("[InstallPrompt] beforeinstallprompt mostro prompt");
+    buildBackdrop();
+  }
+
+  // Quando l'utente lascia login/setup: chiudo l'eventuale modale che li copriva
+  // e mostro il prompt in attesa.
+  function watchCriticalViews() {
+    const observer = new MutationObserver(() => {
+      if (inCriticalView()) {
+        if (backdrop) hide();
+        return;
+      }
+      if (!pending) return;
+      pending = false;
+      show();
+    });
+    for (const id of ["view-login", "view-setup"]) {
+      const node = $(id);
+      if (node) observer.observe(node, { attributes: true, attributeFilter: ["hidden"] });
     }
   }
 
@@ -192,6 +222,17 @@ const InstallPrompt = (() => {
       Analytics.feature("install_prompt", outcome === "accepted" ? "installed" : "refused");
       if (outcome === "accepted") {
         hide();
+      } else {
+        // Il prompt nativo è stato chiuso dall'utente: chiudo il modale con un
+        // messaggio invece di lasciarlo appeso, e non richiedo più in questa sessione.
+        sessionDismissed = true;
+        const note = document.querySelector(".install-prompt-error");
+        if (note) {
+          note.textContent = "Installazione annullata. Puoi riprovare in seguito dal menu del browser.";
+          note.classList.add("install-prompt-soft");
+          note.hidden = false;
+        }
+        setTimeout(hide, 2200);
       }
       deferredPrompt = null;
     } catch (err) {
@@ -206,9 +247,12 @@ const InstallPrompt = (() => {
 
   async function dismiss() {
     Analytics.feature("install_prompt", "later");
-    console.log("[InstallPrompt] dismiss Più tardi");
+    console.log("[InstallPrompt] dismiss Più tardi (solo per questa sessione)");
+    // "Più tardi" non è permanente: il prompt può riapparire in una sessione
+    // successiva. Il rifiuto definitivo resta il pulsante "Non chiederlo più".
+    sessionDismissed = true;
+    pending = false;
     hide();
-    await saveDismissed();
   }
 
   async function neverAsk() {
@@ -237,6 +281,7 @@ const InstallPrompt = (() => {
     const hasManifest = document.querySelector('link[rel="manifest"]');
     const swRegistered = "serviceWorker" in navigator;
     console.log("[InstallPrompt] init hasManifest=" + !!hasManifest + " swRegistered=" + swRegistered);
+    watchCriticalViews();
     window.matchMedia("(display-mode: standalone)").addEventListener("change", checkStandalone);
     window.matchMedia("(display-mode: fullscreen)").addEventListener("change", checkStandalone);
     console.log("[InstallPrompt] init pronto in attesa");
