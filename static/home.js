@@ -8,7 +8,6 @@ const Home = (() => {
   const WINDOW_SHIFT = 14;
   const INITIAL_PAST = 14;
   const WINDOW_EDGE = 7;
-  const MUTED = [183, 156, 158], WHITE = [246, 238, 238];
   const RELATIVE = ["Ieri", "Oggi", "Domani"];
   const WEEKDAYS = ["Domenica", "Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato"];
   const MONTHS = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
@@ -31,7 +30,6 @@ const Home = (() => {
   let touching = false, glideId = 0;     // dito appoggiato / animazione del selettore in corso
   const SETTLE_MS = 120;
 
-  const mix = (t) => `rgb(${MUTED.map((m, i) => Math.round(m + (WHITE[i] - m) * t)).join(",")})`;
   const clamp = (n) => Math.max(0, Math.min(items.length - 1, n));
   const isoDate = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
   // "Oggi" è la data del dispositivo, non quella dei dati: con la cache i dati possono essere di giorni fa
@@ -285,7 +283,9 @@ const Home = (() => {
     items.forEach((el, i) => {
       const t = Math.max(0, 1 - Math.abs(i - p));
       el.style.transform = `scale(${SMALL + (1 - SMALL) * t})`;
-      el.style.color = mix(t);
+      // il colore segue le variabili del tema (--muted → --text): niente RGB fissi,
+      // così la striscia resta leggibile anche nel tema chiaro
+      el.style.setProperty("--day-mix", `${Math.round(t * 100)}%`);
     });
   }
 
