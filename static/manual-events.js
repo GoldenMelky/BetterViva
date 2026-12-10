@@ -225,6 +225,15 @@ const ManualEvents = (() => {
 
   async function submit(event) {
     event.preventDefault();
+    // La materia è obbligatoria: mi appoggiavo solo a reportValidity() (bubble di
+    // validazione nativo), poco affidabile dentro la bottom sheet — senza materia il
+    // salvataggio falliva "in silenzio". Mostro un messaggio nello status, come per
+    // gli altri campi, e ci foco il selettore.
+    if (!subject.value) {
+      status.textContent = "Seleziona una materia.";
+      subject.focus();
+      return;
+    }
     if (!form.reportValidity()) return;
     const weekdays = repeat.checked ? selectedDays() : [];
     if (repeat.checked && !weekdays.length) {
