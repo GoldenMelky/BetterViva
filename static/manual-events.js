@@ -410,11 +410,13 @@ const ManualEvents = (() => {
         showLogin(error.message);
       } else {
         const pageStatus = $("status");
-        pageStatus.textContent = error.message || "Impossibile eliminare l’evento.";
+        pageStatus.textContent = error.message || "Impossibile eliminare l'evento.";
         const sheetBody = document.querySelector(".sheet-backdrop:not([hidden]) .sheet-body");
         if (sheetBody) {
-          const message = el("p", "confirm-err", pageStatus.textContent);
-          sheetBody.append(message);
+          // Al tentativo fallito seguiva un paragrafo d'errore nella scheda: se
+          // l'utente riprova, si impilavano tutti. Tolgo i vecchi prima del nuovo.
+          sheetBody.querySelectorAll(".confirm-err").forEach((node) => node.remove());
+          sheetBody.append(el("p", "confirm-err", pageStatus.textContent));
         }
       }
       return false;
