@@ -695,7 +695,10 @@ button:disabled { opacity: .6; cursor: default; }
 
 /* Riga evento con checkbox (stessa in entrambe le viste) */
 .ev-row { display: flex; min-width: 0; align-items: center; gap: 10px; }
-.ev-row .ev { flex: 1; min-width: 0; margin: 0px; color: var(--event-text, var(--soft)); }
+/* overflow-wrap: senza di esso parole lunghe (URL, elenchi separati da
+   "which/who/…") non si spezzano e il testo esce dalla card nella vista
+   eventi; la stessa proprietà è già su .event p (vista orario). */
+.ev-row .ev { flex: 1; min-width: 0; margin: 0px; color: var(--event-text, var(--soft)); overflow-wrap: anywhere; }
 .ev-row.done .ev { text-decoration: line-through; color: var(--event-done, var(--muted)); }
 .chk {
   position: relative; flex: 0 0 22px; width: 22px; height: 22px; padding: 0; display: grid; place-items: center;
