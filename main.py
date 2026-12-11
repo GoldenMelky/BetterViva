@@ -867,6 +867,14 @@ def manual_event_data(body: ManualEventIn, s: dict) -> dict:
         # le occorrenze finali sarebbero state ignorate in silenzio.
         if body.repeat_until > end:
             raise HTTPException(422, "La fine della ricorrenza deve rientrare nell'anno scolastico corrente.")
+        # Stesso controllo del form (manual-events.js): se nessun giorno scelto
+        # ricade tra la data iniziale e la fine, build_manual_events non genera
+        # alcuna occorrenza e il record non compare in nessuna vista. Le date
+        # sono già dentro l'anno scolastico, quindi l'intervallo è tutto visibile.
+        span = (body.repeat_until - body.date).days
+        if not any((body.date + timedelta(days=offset)).weekday() in body.repeat_weekdays
+                   for offset in range(span + 1)):
+            raise HTTPException(422, "Nessun giorno scelto ricade tra la data iniziale e la fine: allunga il periodo o scegli giorni diversi.")
     elif body.repeat_until is not None:
         raise HTTPException(422, "La data finale richiede una ricorrenza.")
     try:
