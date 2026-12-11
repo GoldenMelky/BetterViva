@@ -148,6 +148,28 @@ const ManualEvents = (() => {
       toggle.getAttribute("aria-checked") === "true" ? [index] : []);
   }
 
+  // Giorno della settimana (0 = lunedì, come le date di build_manual_events)
+  // di una data ISO, calcolato in fuso locale.
+  function weekdayOf(iso) {
+    const [year, month, day] = String(iso).split("-").map(Number);
+    if (!year || !month || !day) return null;
+    return (new Date(year, month - 1, day).getDay() + 6) % 7;
+  }
+
+  // true se almeno un giorno scelto ricade tra due date ISO (estremità incluse):
+  // senza, la ricorrenza non produrrebbe alcuna occorrenza visibile.
+  function hasOccurrence(fromIso, toIso, weekdays) {
+    const [fy, fm, fd] = fromIso.split("-").map(Number);
+    const [ty, tm, td] = toIso.split("-").map(Number);
+    const cursor = new Date(fy, fm - 1, fd);
+    const last = new Date(ty, tm - 1, td);
+    while (cursor <= last) {
+      if (weekdays.includes((cursor.getDay() + 6) % 7)) return true;
+      cursor.setDate(cursor.getDate() + 1);
+    }
+    return false;
+  }
+
   function selectType(value) {
     selectedType = value;
     typeButtons.forEach((tab, key) => tab.setAttribute("aria-pressed", String(key === value)));
@@ -303,6 +325,13 @@ const ManualEvents = (() => {
         repeatUntil.focus();
         return;
       }
+      // Ricorrenze "scomparite": se nessun giorno scelto cade tra la data
+      // iniziale e la fine (es. dal venerdì, solo lunedì, fine domenica) il
+      // server salvava lo stesso ma l'evento non appariva in nessuna vista.
+      if (!hasOccurrence(date.value, repeatUntil.value, weekdays)) {
+        status.textContent = "Nessun giorno scelto ricade tra la data iniziale e la fine: allunga il periodo o scegli giorni diversi.";
+        return;
+      }
     }
     const payload = {
       date: date.value,
@@ -392,6 +421,14 @@ const ManualEvents = (() => {
   $("manual-event-home-add").addEventListener("click", () => open());
   date.addEventListener("change", updateRepeatVisibility);
   repeat.addEventListener("change", () => {
+    // Accendendo la ricorrenza senza giorni scelti, preseleziono il giorno della
+    // data iniziale: la prima occorrenza coincide con la data scelta e il form
+    // parte "congruente" (il controllo in submit() blocca comunque i periodi
+    // che non conterrebbero alcuna occorrenza).
+    if (repeat.checked && !selectedDays().length && date.value) {
+      const weekday = weekdayOf(date.value);
+      if (weekday !== null) dayChecks[weekday].setAttribute("aria-checked", "true");
+    }
     updateRepeatVisibility();
     Analytics.feature("manual_event_repeat_toggle", repeat.checked ? "on" : "off");
   });
