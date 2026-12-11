@@ -218,7 +218,9 @@ const Home = (() => {
     lessons.forEach((l) => {
       const box = document.createElement("div"); box.className = "event";
       colorSubject(box, l.id, subjectConfig);
-      const heading = line("h2", "", "");
+      // non è un h2: con i giorni pre-renderizzati produceva centinaia di
+      // "titoli" per una sola vista (issue 22 del report QA)
+      const heading = line("div", "event-head", "");
       heading.append(line("span", "event-hour", `${l.hpos}°`), line("span", "event-subject", l.name));
       if (l.room) heading.append(line("span", "event-room", l.room));
       box.append(heading);
@@ -237,7 +239,7 @@ const Home = (() => {
     events.filter((e) => !used.has(e)).forEach((e) => {
       const box = document.createElement("div"); box.className = "event";
       colorSubject(box, e.subject_id, subjectConfig);
-      const heading = line("h2", "", e.subject || "Evento");
+      const heading = line("div", "event-head", e.subject || "Evento");
       addEventBadges(heading, [e]);
       box.append(heading);
       makeClickable(box, e.text || isHomework(e) || e.manual ? e : null);

@@ -119,7 +119,7 @@
         <svg class="icon-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10.5 9-7.5 9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>
         <svg class="icon-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
       </button>
-      <span class="view-title" aria-live="polite"></span>
+      <h1 class="view-title" aria-live="polite"></h1>
     </div>
   </template>
   <template id="profile-sheet-template">
@@ -198,6 +198,8 @@
     </section>
 
     <section id="view-grades" hidden aria-label="Voti">
+      <!-- h1 invisibile: la vista voti non ha view-bar (ha le tab), serve comunque un titolo (issue 22) -->
+      <h1 class="sr-only">Voti</h1>
       <div id="grades-body"></div>
     </section>
 
@@ -234,8 +236,11 @@
 
     <!-- Home: giorni (scorrono) + eventi del giorno (scorrono insieme) -->
     <section id="view-home" hidden>
+      <!-- h1 invisibile: la home non ha view-bar, ma ogni vista deve avere un titolo (issue 22 del report QA) -->
+      <h1 class="sr-only">Home</h1>
       <div class="daybar">
-        <div id="days" class="days" aria-label="Giorni"></div>
+        <!-- role="group": aria-label sui div senza ruolo non è esposto (axe aria-prohibited-attr) -->
+        <div id="days" class="days" role="group" aria-label="Giorni"></div>
         <button id="today-button" class="today-button" type="button">Oggi</button>
       </div>
       <div id="panels" class="panels"></div>
@@ -247,7 +252,7 @@
           <h2 id="cal-title">Verifiche e interrogazioni</h2>
           <button id="manual-event-home-add" class="manual-event-add" type="button" aria-label="Aggiungi un evento manuale">+</button>
         </div>
-        <div class="cal-month-nav" aria-label="Navigazione mesi">
+        <div class="cal-month-nav" role="group" aria-label="Navigazione mesi">
           <button id="cal-prev" class="cal-month-arrow" type="button" aria-label="Mese precedente">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
           </button>
@@ -259,7 +264,7 @@
         <div class="cal-week" aria-hidden="true">
           <span>Lun</span><span>Mar</span><span>Mer</span><span>Gio</span><span>Ven</span><span>Sab</span><span>Dom</span>
         </div>
-        <div id="cal-scroll" class="cal-scroll" tabindex="0" aria-label="Calendario dell'anno scolastico">
+        <div id="cal-scroll" class="cal-scroll" role="region" tabindex="0" aria-label="Calendario dell'anno scolastico">
           <div id="cal-months"></div>
         </div>
       </section>

@@ -155,11 +155,13 @@ h1 { margin: 10px 0 20px; font-size: 1.6rem; font-weight: 700; text-align: cente
 .panel .event[data-color] + .event,
 .panel .event + .event[data-color] { border-top: 0; padding-top: 10px; }
 .event p + p { margin-top: 1px; }
-.event h2 { margin: 0; font-size: 1.2rem; line-height: 18px; font-weight: 400; color: var(--text); }
-.panel .event h2 { display: flex; align-items: center; gap: 8px; }
+/* Le intestazioni delle card sono div.event-head, non più h2 (issue 22 del
+   report QA: i giorni pre-renderizzati generavano centinaia di heading) */
+.event .event-head { margin: 0; font-size: 1.2rem; line-height: 18px; font-weight: 400; color: var(--text); }
+.panel .event .event-head { display: flex; align-items: center; gap: 8px; }
 .event-subject { min-width: 0; }
-.panel .event h2 > .badge { flex: 0 0 auto; margin-left: auto; }
-.event[data-color] h2 { color: var(--event-text); }
+.panel .event .event-head > .badge { flex: 0 0 auto; margin-left: auto; }
+.event[data-color] .event-head { color: var(--event-text); }
 .event-hour { flex: 0 0 auto; color: var(--event-text, var(--text)); }
 .panel .ev-row-compact .ev {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
@@ -2314,7 +2316,9 @@ body.auth-flow > main {
 .view-back[data-mode="home"] .icon-back,
 .view-back[data-mode="back"] .icon-home { display: none; }
 .view-back:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+/* h1 del titolo vista (issue 22 del report QA: ogni vista deve avere un h1) */
 .view-title {
+  margin: 0;
   font-size: 1.35rem;
   font-weight: 700;
   text-align: center;
@@ -2322,6 +2326,11 @@ body.auth-flow > main {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* Testo visibile solo agli screen reader (h1 delle viste senza view-bar) */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
 }
 
 /* Voti: medie per tipo di prova e calcolatore con selezione dei voti */
