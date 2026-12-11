@@ -50,12 +50,13 @@ body {
   background: radial-gradient(120% 140% at 0% 0%, var(--red-hi), var(--red-mid) 45%, var(--red-low));
   border-radius: 0 0 var(--radius) var(--radius);
 }
-.top-row { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; width: 100%; min-height: 48px; }
+.top-row { display: flex; flex-wrap: nowrap; justify-content: flex-end; align-items: center; gap: 8px; width: 100%; min-height: 48px; }
 /* Il badge BETA vive accanto al logo: su schermi stretti la riga non conteneva
    logo + badge + tre pulsanti e il badge finiva schiacciato sotto i pulsanti
-   (issue 20 del report QA). Con il wrap il brand resta per primo (logo + badge
-   per intero) e i pulsanti scivolano su una seconda riga a destra; su schermi
-   larghi la disposizione a una riga resta identica a prima. */
+   (issue 20 del report QA). I pulsanti non vanno mai a capo — due righe di
+   header non sono volute: sotto i 480px feedback e novità escono dall'header e
+   vivono nella sheet del profilo (media query in fondo alla sezione), così la
+   riga resta una sola e il badge resta per intero. */
 .brand { display: flex; flex: 1 1 auto; flex-direction: column; align-items: flex-start; min-width: 0; }
 .logo { font-family: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 35px; line-height: 41px; color: rgba(255,255,255,.92); }
 .logo-button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -66,6 +67,13 @@ body {
   text-transform: uppercase; line-height: 1.3;
 }
 .sync-status { display: inline-flex; align-items: center; gap: 4px; color: rgba(255,255,255,.78); font-size: .72rem; line-height: 1.2; }
+/* Lo stato di sincronizzazione («Impossibile connettersi al server…») è l'unica
+   parte dell'header che può andare a capo: al massimo due righe, il resto viene
+   troncato con i puntini di sospensione. */
+#sync-text {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden; overflow-wrap: anywhere;
+}
 .sync-spinner { flex: 0 0 auto; width: 12px; height: 12px; animation: sync-spin 1s linear infinite; }
 .sync-spinner[hidden] { display: none; }
 .sync-spinner.spinning { animation: sync-spin 1s linear infinite; }
@@ -97,6 +105,15 @@ body {
   font-size: .65rem; line-height: 15px; text-align: center;
 }
 .header-button:focus-visible, .avatar:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+/* Header su schermi stretti: sotto i 480px i pulsanti di feedback e novità
+   escono dall'header (che resta su una riga sola, vedi .top-row) e diventano
+   voci della sheet del profilo, con lo stesso stile secondario di «Esci»:
+   così restano raggiungibili anche senza icone nell'header. */
+.profile-actions .profile-extra { display: none; background: var(--surface-2); }
+@media (max-width: 479px) {
+  #feedback-button, #notifications-button { display: none; }
+  .profile-actions .profile-extra { display: block; }
+}
 
 main { max-width: 585px; margin: 0px auto; padding: 15px 22px 40px; }
 h1 { margin: 10px 0 20px; font-size: 1.6rem; font-weight: 700; text-align: center; }

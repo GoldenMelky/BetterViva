@@ -719,6 +719,17 @@ function openProfile() {
     profileSheetAction = logout;
     Sheet.close();
   });
+  // Su schermi stretti le icone di novità e feedback non stanno nell'header:
+  // vivono nella sheet (voci .profile-extra) con lo stesso comportamento
+  // dei pulsanti corrispondenti: la sheet si chiude e l'azione parte dopo.
+  content.querySelector(".profile-news")?.addEventListener("click", () => {
+    profileSheetAction = () => Notifications.open();
+    Sheet.close();
+  });
+  content.querySelector(".profile-feedback")?.addEventListener("click", () => {
+    profileSheetAction = openFeedbackDialog;
+    Sheet.close();
+  });
   content.querySelector(".profile-name").id = "profile-title";
   Sheet.open(content);
   document.querySelector(".sheet").setAttribute("aria-labelledby", "profile-title");
@@ -1135,12 +1146,13 @@ for (const view of backViews) {
   $(`view-${view}`).prepend(bar);
 }
 syncBackButton();
-$("feedback-button").addEventListener("click", () => {
+function openFeedbackDialog() {
   Analytics.feature("feedback_open");
   $("feedback-dialog").showModal();
   syncFeedbackSend();
   $("feedback-message").focus();
-});
+}
+$("feedback-button").addEventListener("click", openFeedbackDialog);
 // Con la textarea vuota il submit nativo (`required`) mostra solo una bubble
 // che in alcuni contesti non è osservabile: l'utente non capiva se il pulsante
 // era rotto o se il messaggio era partito. "Invia" resta disabilitato finché
