@@ -862,6 +862,11 @@ def manual_event_data(body: ManualEventIn, s: dict) -> dict:
             raise HTTPException(422, "Solo le interrogazioni possono essere periodiche.")
         if body.repeat_until is None or body.repeat_until < body.date:
             raise HTTPException(422, "Indica una data finale uguale o successiva alla data iniziale.")
+        # Oltre la fine dell'anno scolastico build_manual_events non genera
+        # occorrenze: senza questo controllo il record veniva salvato (200) ma
+        # le occorrenze finali sarebbero state ignorate in silenzio.
+        if body.repeat_until > end:
+            raise HTTPException(422, "La fine della ricorrenza deve rientrare nell'anno scolastico corrente.")
     elif body.repeat_until is not None:
         raise HTTPException(422, "La data finale richiede una ricorrenza.")
     try:
