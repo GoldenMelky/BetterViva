@@ -27,6 +27,12 @@ const ManualEvents = (() => {
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   };
   const form = el("form", "manual-event-form");
+  // Validazione nativa disattivata sul form: senza, la validazione interattiva
+  // del browser blocca il click su "Salva" prima che parta il submit e mostra
+  // il bubble nella lingua del browser, rendendo inutilizzabile il messaggio
+  // italiano nello status (issue 6 del report QA). I controlli restano in
+  // submit(), che per i campi nativi usa comunque form.reportValidity().
+  form.noValidate = true;
   const heading = el("h2", "", "Nuovo evento");
   heading.id = "manual-event-title";
   const date = document.createElement("input");
