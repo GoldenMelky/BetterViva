@@ -176,7 +176,9 @@ const Subjects = (() => {
       card.append(meta);
       if (item.value) card.append(el("strong", "subject-timeline-grade", item.value));
       card.append(el("h3", "", item.title));
-      if (item.description && item.type !== "verification") {
+      // Con testo vuoto il titolo è già l'etichetta del tipo (es. "Commento"):
+      // la descrizione la ripeterebbe identica, quindi la ometto.
+      if (item.description && item.description !== item.title && item.type !== "verification") {
         card.append(el("p", "subject-timeline-description", item.description));
       }
       if (item.manualEvent) {
