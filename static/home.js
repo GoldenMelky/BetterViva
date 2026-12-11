@@ -102,9 +102,15 @@ const Home = (() => {
       configuredColor = subjectConfig?._customColors?.[CUSTOM_COLOR_KEY];
     }
     if (HEX_COLOR_RE.test(configuredColor)) {
+      // il colore personalizzato va mescolato al fondo come i preset: applicato
+      // puro satura la card (un blocco di colore pieno stona con le altre);
+      // 18% è la stessa percentuale dei preset predefiniti (vedi style.css)
       node.style.setProperty("--event-accent", configuredColor);
-      node.style.setProperty("--event-bg", configuredColor);
-      node.style.setProperty("--event-text", "#fff");
+      node.style.setProperty("--event-bg", `color-mix(in srgb, ${configuredColor} 18%, var(--card))`);
+      // il testo segue --text (chiaro nel tema scuro, scuro in quello chiaro):
+      // così resta leggibile su entrambi i temi
+      node.style.setProperty("--event-text", `color-mix(in srgb, ${configuredColor} 30%, var(--text))`);
+      node.style.setProperty("--event-done", `color-mix(in srgb, ${configuredColor} 50%, var(--muted))`);
       node.dataset.color = "";
     } else {
       node.dataset.color = SUBJECT_COLORS.has(configuredColor) ? configuredColor : "red";
