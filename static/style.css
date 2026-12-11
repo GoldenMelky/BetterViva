@@ -45,12 +45,12 @@ body {
 /* Intestazione */
 .top {
   position: sticky; top: 0; z-index: 20;
-  display: flex; flex-direction: column; align-items: stretch; gap: 14px;
-  padding: calc(env(safe-area-inset-top, 0px) + 12px) 24px 16px;
+  display: flex; flex-direction: column; align-items: stretch; gap: 10px;
+  padding: calc(env(safe-area-inset-top, 0px) + 10px) 20px 12px;
   background: radial-gradient(120% 140% at 0% 0%, var(--red-hi), var(--red-mid) 45%, var(--red-low));
   border-radius: 0 0 var(--radius) var(--radius);
 }
-.top-row { display: flex; flex-wrap: nowrap; justify-content: flex-end; align-items: center; gap: 8px; width: 100%; min-height: 48px; }
+.top-row { display: flex; flex-wrap: nowrap; justify-content: flex-end; align-items: center; gap: 8px; width: 100%; min-height: 40px; }
 /* Il badge BETA vive accanto al logo: su schermi stretti la riga non conteneva
    logo + badge + tre pulsanti e il badge finiva schiacciato sotto i pulsanti
    (issue 20 del report QA). I pulsanti non vanno mai a capo — due righe di
@@ -58,7 +58,7 @@ body {
    vivono nella sheet del profilo (media query in fondo alla sezione), così la
    riga resta una sola e il badge resta per intero. */
 .brand { display: flex; flex: 1 1 auto; flex-direction: column; align-items: flex-start; min-width: 0; }
-.logo { font-family: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 35px; line-height: 41px; color: rgba(255,255,255,.92); }
+.logo { font-family: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 27px; line-height: 32px; color: rgba(255,255,255,.92); }
 .logo-button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .logo-row { display: flex; align-items: center; gap: 8px; }
 .beta-badge {
@@ -88,16 +88,16 @@ body {
   box-shadow: 0 6px 24px #0006;
 }
 .avatar {
-  display: grid; flex: 0 0 48px; place-items: center; width: 48px; height: 48px; padding: 0;
+  display: grid; flex: 0 0 40px; place-items: center; width: 40px; height: 40px; padding: 0;
   border: 2px solid rgba(255,255,255,.55); border-radius: 50%; color: var(--red-low); background: rgba(255,255,255,.92);
-  font: 600 .95rem "Figtree", system-ui, sans-serif; cursor: pointer;
+  font: 600 .82rem "Figtree", system-ui, sans-serif; cursor: pointer;
 }
 .header-button {
-  display: grid; place-items: center; flex: 0 0 48px; width: 48px; height: 48px;
-  padding: 8px; border: 0; border-radius: 15px; color: rgba(255,255,255,.94);
+  display: grid; place-items: center; flex: 0 0 40px; width: 40px; height: 40px;
+  padding: 7px; border: 0; border-radius: 13px; color: rgba(255,255,255,.94);
   background: rgba(0, 0, 0, .18); cursor: pointer;
 }
-.header-button svg { width: 24px; height: 24px; }
+.header-button svg { width: 21px; height: 21px; }
 .notifications-button { position: relative; }
 .notifications-count {
   position: absolute; top: -1px; right: -3px; min-width: 17px; height: 17px; padding: 0 4px;
@@ -115,7 +115,7 @@ body {
   .profile-actions .profile-extra { display: block; }
 }
 
-main { max-width: 585px; margin: 0px auto; padding: 15px 22px 40px; }
+main { max-width: 585px; margin: 0px auto; padding: 12px 16px 32px; }
 h1 { margin: 10px 0 20px; font-size: 1.6rem; font-weight: 700; text-align: center; }
 
 /* Selettore dei giorni: ogni voce è larga 96px, la scala la imposta home.js */
@@ -139,10 +139,10 @@ h1 { margin: 10px 0 20px; font-size: 1.6rem; font-weight: 700; text-align: cente
   flex: 0 0 96px; scroll-snap-align: center;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   padding: 0; border: 0; background: none; cursor: pointer;
-  font: 400 24px/1 "Figtree", system-ui, sans-serif;
+  font: 400 20px/1 "Figtree", system-ui, sans-serif;
   /* gradiente --muted → --text secondo la distanza dal giorno selezionato (--day-mix lo imposta home.js) */
   color: color-mix(in srgb, var(--muted), var(--text) var(--day-mix, 0%)); white-space: nowrap;
-  transform: scale(.5417); /* 13px / 24px, come nel mockup */
+  transform: scale(.65); /* 13px / 20px: le voci non centrali restano a 13px come nel mockup */
   will-change: transform;
 }
 .day span + span { margin-top: 2px; }
@@ -158,14 +158,14 @@ h1 { margin: 10px 0 20px; font-size: 1.6rem; font-weight: 700; text-align: cente
 .panels::-webkit-scrollbar { display: none; }
 .panel {
   flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always;
-  display: flex; flex-direction: column; gap: 10px;
-  padding: 15px; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 12px; overflow-y: auto;
 }
 .event { display: flex; flex-direction: column; gap: 1px; }
 .event + .event { border-top: 1px solid var(--line); padding-top: 13px; }
 .panel .event[data-color] {
-  box-sizing: border-box; width: 100%; margin: 0; padding: 10px 12px;
-  border: 0; border-radius: 16px;
+  box-sizing: border-box; width: 100%; margin: 0; padding: 7px 10px;
+  border: 0; border-radius: 13px;
   box-shadow: inset 0 0 0 1px var(--event-accent, var(--red));
   background: var(--event-bg, #4D0F0F);
 }
@@ -174,7 +174,7 @@ h1 { margin: 10px 0 20px; font-size: 1.6rem; font-weight: 700; text-align: cente
 .event p + p { margin-top: 1px; }
 /* Le intestazioni delle card sono div.event-head, non più h2 (issue 22 del
    report QA: i giorni pre-renderizzati generavano centinaia di heading) */
-.event .event-head { margin: 0; font-size: 1.2rem; line-height: 18px; font-weight: 400; color: var(--text); }
+.event .event-head { margin: 0; font-size: 1rem; line-height: 16px; font-weight: 400; color: var(--text); }
 .panel .event .event-head { display: flex; align-items: center; gap: 8px; }
 .event-subject { min-width: 0; }
 .panel .event .event-head > .badge { flex: 0 0 auto; margin-left: auto; }
@@ -197,22 +197,22 @@ h1 { margin: 10px 0 20px; font-size: 1.6rem; font-weight: 700; text-align: cente
 .empty { margin: auto; font-size: 13px; color: var(--soft); }
 
 /* Calendario: verifiche e interrogazioni */
-.cal { margin-top: 24px; }
-.cal h2 { margin: 0 0 24px; font-size: 20px; line-height: 21px; font-weight: 400; text-align: center; }
-.cal-month-nav { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; gap: 8px; margin-bottom: 10px; }
-.cal-month-nav h3 { margin: 0; font-size: 17px; line-height: 22px; font-weight: 500; text-align: center; text-transform: capitalize; }
-.cal-month-arrow { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; color: var(--text); background: var(--card); cursor: pointer; }
-.cal-month-arrow svg { width: 20px; height: 20px; }
+.cal { margin-top: 18px; }
+.cal h2 { margin: 0 0 16px; font-size: 17px; line-height: 18px; font-weight: 400; text-align: center; }
+.cal-month-nav { display: grid; grid-template-columns: 36px 1fr 36px; align-items: center; gap: 8px; margin-bottom: 8px; }
+.cal-month-nav h3 { margin: 0; font-size: 15px; line-height: 20px; font-weight: 500; text-align: center; text-transform: capitalize; }
+.cal-month-arrow { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; color: var(--text); background: var(--card); cursor: pointer; }
+.cal-month-arrow svg { width: 18px; height: 18px; }
 .cal-month-arrow:disabled { opacity: .35; cursor: default; }
 .cal-week { display: grid; grid-template-columns: repeat(7, 1fr); }
-.cal-week span { padding-bottom: 6px; font-size: 17px; text-align: center; border-bottom: 1px solid var(--line); }
+.cal-week span { padding-bottom: 5px; font-size: 14px; text-align: center; border-bottom: 1px solid var(--line); }
 .cal-scroll { overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; scroll-snap-type: x mandatory; }
 .cal-scroll::-webkit-scrollbar { display: none; }
 #cal-months { display: flex; align-items: stretch; }
 .cal-month { flex: 0 0 100%; min-width: 0; padding: 10px 0 16px; scroll-snap-align: start; scroll-snap-stop: always; }
 .cal-grid { display: flex; flex-direction: column; }
 .cal-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
-.cd-empty { min-height: 50px; border-bottom: 1px solid var(--line); }
+.cd-empty { min-height: 42px; border-bottom: 1px solid var(--line); }
 
 @media (orientation: landscape) and (min-width: 768px) {
   main:has(#view-home:not([hidden])) { max-width: 1200px; }
@@ -231,15 +231,15 @@ h1 { margin: 10px 0 20px; font-size: 1.6rem; font-weight: 700; text-align: cente
   font-family: inherit; background: none; border: 0; border-bottom: 1px solid var(--line); cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   display: flex; flex-direction: column; align-items: center; gap: 2px;
-  min-height: 50px; padding-top: 8px;
-  font-size: 14px; line-height: 24px; color: var(--text);
+  min-height: 42px; padding-top: 6px;
+  font-size: 13px; line-height: 20px; color: var(--text);
 }
 .cd.past { color: var(--muted); }
-.cd .n { display: grid; place-items: center; min-width: 24px; height: 24px; border-radius: 50%; }
+.cd .n { display: grid; place-items: center; min-width: 21px; height: 21px; border-radius: 50%; }
 .cd.today .n { background: #E8B9B9; color: var(--bg); }
-.cd .ic { display: flex; gap: 3px; height: 14px; color: var(--soft); }
+.cd .ic { display: flex; gap: 3px; height: 12px; color: var(--soft); }
 .cd.past .ic { color: var(--muted); }
-.cd .ic svg { width: 14px; height: 14px; }
+.cd .ic svg { width: 12px; height: 12px; }
 
 /* Accesso */
 .card { background: var(--card); border-radius: var(--radius); padding: 19px 19px; display: flex; flex-direction: column; gap: 4px; }
@@ -643,16 +643,16 @@ button:disabled { opacity: .6; cursor: default; }
 
 /* Selettore vista orario / eventi nella titlebar */
 .mode-toggle {
-  display: flex; align-items: stretch; gap: 4px; width: 100%; min-height: 64px; padding: 7px;
-  border: 1px solid rgba(255,255,255,.1); border-radius: 16px; color: rgba(255,255,255,.75); background: rgba(0, 0, 0, .22);
+  display: flex; align-items: stretch; gap: 4px; width: 100%; min-height: 46px; padding: 4px;
+  border: 1px solid rgba(255,255,255,.1); border-radius: 13px; color: rgba(255,255,255,.75); background: rgba(0, 0, 0, .22);
 }
 .mode-option {
-  display: flex; flex: 1; align-items: center; justify-content: center; gap: 10px;
-  min-width: 0; padding: 0; border: 0; border-radius: 20px; color: #E8B8B4;
-  background: transparent; font: inherit; font-size: 1.05rem; font-weight: 600; cursor: pointer;
+  display: flex; flex: 1; align-items: center; justify-content: center; gap: 8px;
+  min-width: 0; padding: 0; border: 0; border-radius: 14px; color: #E8B8B4;
+  background: transparent; font: inherit; font-size: .92rem; font-weight: 600; cursor: pointer;
   transition: color .18s ease-out, background-color .18s ease-out;
 }
-.mode-option svg { width: 24px; height: 24px; }
+.mode-option svg { width: 19px; height: 19px; }
 .mode-option.is-active { color: var(--red-low); background: #fff; }
 .mode-option:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .today-button { flex: 0 0 auto; padding: 6px 10px; border: 0; border-radius: 999px; color: var(--text); background: var(--card); font: inherit; font-size: .85rem; cursor: pointer; }
@@ -670,11 +670,11 @@ button:disabled { opacity: .6; cursor: default; }
 .dayhead {
   position: sticky; top: 0; z-index: 2;
   display: flex; align-items: center; gap: 8px; margin: 0;
-  padding: 17px 0 7px; background: var(--card);
-  font-size: 21px; line-height: 20px; font-weight: 400;
+  padding: 12px 0 6px; background: var(--card);
+  font-size: 18px; line-height: 18px; font-weight: 400;
 }
 .dayhead strong { font-weight: 900; }
-.evcard { display: flex; min-width: 0; flex-direction: column; gap: 8px; margin-top: 8px; padding: 12px 12px; border-radius: 8px; background: var(--event-bg, var(--surface-2)); border-left: 3px solid var(--event-accent, var(--red)); }
+.evcard { display: flex; min-width: 0; flex-direction: column; gap: 6px; margin-top: 6px; padding: 10px; border-radius: 8px; background: var(--event-bg, var(--surface-2)); border-left: 3px solid var(--event-accent, var(--red)); }
 .evcard[data-color="red"], .panel .event[data-color="red"] { --event-bg: color-mix(in srgb, #e5382c 18%, var(--card)); --event-accent: #e5382c; --event-text: #FFD6D2; --event-done: #B86A63; }
 .evcard[data-color="green"], .panel .event[data-color="green"] { --event-bg: #12351E; --event-accent: #399456; --event-text: #C9F2D4; --event-done: #75B887; }
 .evcard[data-color="blue"], .panel .event[data-color="blue"] { --event-bg: #112A45; --event-accent: #3478B9; --event-text: #C8E2FF; --event-done: #7198BE; }
@@ -685,7 +685,7 @@ button:disabled { opacity: .6; cursor: default; }
 .evcard[data-color="teal"], .panel .event[data-color="teal"] { --event-bg: #103638; --event-accent: #2D898B; --event-text: #C6F0EF; --event-done: #76B7B6; }
 .evcard[data-color="pink"], .panel .event[data-color="pink"] { --event-bg: #48212F; --event-accent: #A44D70; --event-text: #FFD7E5; --event-done: #BD8297; }
 .evtitle { display: flex; min-width: 0; align-items: center; gap: 8px; /*! font-size: 17pt; */}
-.evtitle h3 { display: flex; flex: 1; min-width: 0; align-items: baseline; gap: 7px; margin: 0; overflow: hidden; font-size: 15pt; line-height: 18px; font-weight: 900; }
+.evtitle h3 { display: flex; flex: 1; min-width: 0; align-items: baseline; gap: 7px; margin: 0; overflow: hidden; font-size: 13pt; line-height: 16px; font-weight: 900; }
 .ev-subject-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ev-hour { color: var(--muted); font-size: .7rem; font-weight: 400; white-space: nowrap; }
 .evtitle .ev-hour, .evtitle > .badge { flex: 0 0 auto; }
@@ -2736,8 +2736,8 @@ body.auth-flow > main {
 .settings-analytics { margin-top: 24px; }
 
 /* Eventi manuali */
-.cal-heading { position: relative; display: grid; min-height: 40px; place-items: center; margin-bottom: 24px; }
-.cal-heading h2 { width: 100%; margin: 0; padding: 0 42px; font-size: 20px; line-height: 1.15; font-weight: 400; text-align: center; }
+.cal-heading { position: relative; display: grid; min-height: 36px; place-items: center; margin-bottom: 16px; }
+.cal-heading h2 { width: 100%; margin: 0; padding: 0 42px; font-size: 17px; line-height: 1.15; font-weight: 400; text-align: center; }
 .manual-event-add, .manual-event-shortcut {
   min-height: 38px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 999px;
   color: var(--text); background: var(--card); font: inherit; font-size: .75rem; cursor: pointer;

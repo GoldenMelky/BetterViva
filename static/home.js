@@ -3,7 +3,7 @@
 /* Home: selettore dei giorni + eventi del giorno, in due viste collegate. */
 const Home = (() => {
   const SLOT = 96;                       // larghezza di una voce del selettore (px)
-  const SMALL = 13 / 24;                 // scala delle voci non centrali
+  const SMALL = 13 / 20;                 // scala delle voci non centrali (13px su base 20px, vedi .day in style.css)
   const WINDOW_DAYS = 42;
   const WINDOW_SHIFT = 14;
   const INITIAL_PAST = 14;
