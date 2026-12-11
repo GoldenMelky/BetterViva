@@ -2205,8 +2205,9 @@ body.auth-flow > main {
   background-size: 100%;
 }
 /* Note */
-.notes-chips { display: flex; gap: 6px; margin: 18px 0 14px; overflow-x: auto; scrollbar-width: none; }
-.notes-chips::-webkit-scrollbar { display: none; }
+/* I chip vanno a capo invece di scrollare di nascosto: tagliati sul bordo
+   destro senza indizio di scorrimento sembravano rotti (issue 21 del report QA). */
+.notes-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 18px 0 14px; }
 .notes-chip {
   flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; min-height: 38px;
   padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--card);
@@ -2228,6 +2229,10 @@ body.auth-flow > main {
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
 .notes-card-preview.locked { font-style: italic; color: var(--muted); }
+/* Il nome dell'autore sta sempre su riga propria: nelle card andava a capo
+   solo quando non stava in linea con la chip, quindi il layout cambiava da
+   card a card (issue 21 del report QA). */
+.notes-card .noticeboard-card-meta .noticeboard-category { flex-basis: 100%; }
 .notes-warning { margin: 0 0 16px; color: var(--soft); line-height: 1.5; }
 
 /* ---------- Prompt installazione PWA ---------- */
