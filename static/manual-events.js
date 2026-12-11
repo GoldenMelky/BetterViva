@@ -30,8 +30,10 @@ const ManualEvents = (() => {
   // Validazione nativa disattivata sul form: senza, la validazione interattiva
   // del browser blocca il click su "Salva" prima che parta il submit e mostra
   // il bubble nella lingua del browser, rendendo inutilizzabile il messaggio
-  // italiano nello status (issue 6 del report QA). I controlli restano in
-  // submit(), che per i campi nativi usa comunque form.reportValidity().
+  // italiano nello status (issue 6 del report QA). Tutti i controlli sono
+  // fatti a mano in submit(), senza form.reportValidity(): anche quello mostra
+  // il bubble nativo e oscurava i messaggi italiani (date vuote, fine
+  // ricorrenza precedente alla data iniziale).
   form.noValidate = true;
   const heading = el("h2", "", "Nuovo evento");
   heading.id = "manual-event-title";
@@ -260,19 +262,47 @@ const ManualEvents = (() => {
       subject.focus();
       return;
     }
+    // Data vuota: il controllo va prima di quello sull'anno scolastico, perché
+    // una data vuota confrontata con min/max sembrerebbe "fuori anno".
+    if (!date.value) {
+      status.textContent = "Inserisci una data.";
+      date.focus();
+      return;
+    }
     // Data fuori dall'anno scolastico: messaggio esplicito nello status invece
-    // del solo bubble nativo di reportValidity (poco affidabile dentro la sheet);
-    // il confronto funziona perché le date sono in formato ISO (YYYY-MM-DD).
+    // del bubble nativo (poco affidabile dentro la sheet); il confronto funziona
+    // perché le date sono in formato ISO (YYYY-MM-DD).
     if ((date.min && date.value < date.min) || (date.max && date.value > date.max)) {
       status.textContent = "La data è fuori dall'anno scolastico corrente: scegli un giorno tra settembre e agosto.";
       date.focus();
       return;
     }
-    if (!form.reportValidity()) return;
     const weekdays = repeat.checked ? selectedDays() : [];
     if (repeat.checked && !weekdays.length) {
       status.textContent = "Seleziona almeno un giorno della settimana.";
       return;
+    }
+    if (repeat.checked) {
+      if (!repeatUntil.value) {
+        status.textContent = "Indica la data finale della ricorrenza.";
+        repeatUntil.focus();
+        return;
+      }
+      // Il server accetta una fine uguale alla data iniziale: il messaggio
+      // rispecchia quella regola (prima diceva "successiva", escludendo i casi
+      // in cui le due date coincidono).
+      if (repeatUntil.value < date.value) {
+        status.textContent = "La fine della ricorrenza non può essere precedente alla data iniziale.";
+        repeatUntil.focus();
+        return;
+      }
+      // Oltre la fine dell'anno scolastico le occorrenze non vengono mostrate
+      // in nessuna vista: meglio rifiutare subito che salvare un evento muto.
+      if (date.max && repeatUntil.value > date.max) {
+        status.textContent = "La fine della ricorrenza deve rientrare nell'anno scolastico corrente.";
+        repeatUntil.focus();
+        return;
+      }
     }
     const payload = {
       date: date.value,
@@ -282,10 +312,6 @@ const ManualEvents = (() => {
       repeat_weekdays: weekdays,
       repeat_until: repeat.checked ? repeatUntil.value : null,
     };
-    if (repeat.checked && (!payload.repeat_until || payload.repeat_until < payload.date)) {
-      status.textContent = "La fine della ricorrenza deve essere successiva alla data iniziale.";
-      return;
-    }
     save.disabled = true;
     cancel.disabled = true;
     status.textContent = "Salvataggio…";
