@@ -1,7 +1,8 @@
 "use strict";
 
 /* Bottom sheet generico (Sheet) e le due schede per verifiche e interrogazioni (EventSheet):
-   - showDay: i giorni del calendario, con la lista delle prove e "Non è una verifica?";
+   - showDay: i giorni del calendario, con la lista delle prove, "Non è una verifica?"
+     e il pulsante per aggiungere un evento manuale in quel giorno;
    - showEvent: un evento della home, per leggerlo per intero e segnarlo come prova (o toglierlo). */
 const Sheet = (() => {
   let backdrop, sheet, body, hideTimer = null, historyEntry = false, closing = false, scrollY = 0;
@@ -237,6 +238,14 @@ const EventSheet = (() => {
       const out = [head];
       if (!list.length) out.push(h("p", "sheet-empty", "Nessuna verifica o interrogazione"));
       list.forEach((e) => out.push(entry(e)));
+      // Da un giorno specifico si può aggiungere un evento manuale: prima l'unico
+      // ingresso era il "+" in intestazione del calendario, con la data di oggi.
+      const actions = h("div", "sheet-actions");
+      actions.append(button("Aggiungi un evento", "", () => {
+        window.addEventListener("bv-sheet-close", () => ManualEvents.open({ date: day, source: "calendar" }), { once: true });
+        Sheet.close();
+      }));
+      out.push(actions);
       return out;
     }
     const draw = () => Sheet.update(...nodes());

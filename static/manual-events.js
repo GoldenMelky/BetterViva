@@ -238,14 +238,17 @@ const ManualEvents = (() => {
     status.textContent = error.message || "Impossibile salvare l’evento.";
   }
 
-  async function open({ event = null, subjectId = null } = {}) {
+  async function open({ event = null, subjectId = null, date: presetDate = null, source = "" } = {}) {
     if (opening) return;
     opening = true;
     editing = event?.manual ? event : null;
     form.reset();
     heading.textContent = editing ? "Modifica evento" : "Nuovo evento";
     removeButton.hidden = !editing;
-    date.value = editing?.manual_start || editing?.date || localDate();
+    // In modifica si riparte dalla data iniziale della ricorrenza (manual_start),
+    // non dalla prima occorrenza; in creazione si può partire da una data
+    // predefinita (es. il giorno aperto nel calendario), altrimenti da oggi.
+    date.value = editing?.manual_start || editing?.date || presetDate || localDate();
     text.value = editing?.text || "";
     selectedType = editing?.manual_type || (editing?.kind === "interrogazione" ? "interrogazione"
       : editing?.kind === "verifica" ? "verifica" : "compito");
@@ -258,7 +261,9 @@ const ManualEvents = (() => {
     status.textContent = "Caricamento materie…";
     updateRepeatVisibility();
     Sheet.open(form);
-    Analytics.feature(editing ? "manual_event_edit_open" : "manual_event_open");
+    // `source` distingue l'ingresso (es. "calendar" dal giorno del calendario);
+    // resta una scelta tra poche opzioni, mai testo libero (checklist H).
+    Analytics.feature(editing ? "manual_event_edit_open" : "manual_event_open", source);
     try {
       await Promise.all([
         loadSubjects(subjectId ?? editing?.subject_id ?? null),
