@@ -317,7 +317,7 @@ export interface Registro {
     numero?: number;
     periodo?: string;
   }>;
-  note: Array<{ id: string; data: string; testo: string; autore?: string; categoria: string }>;
+  note: Array<{ id: string; data: string; testo: string; autore?: string; categoria: string; letta: boolean }>;
   assenze: Array<{
     id: string;
     data: string;
@@ -326,7 +326,17 @@ export interface Registro {
     giustificata: boolean;
     motivo?: string;
   }>;
-  bacheca: Array<{ id: string; data: string; titolo: string; categoria?: string; letta: boolean; allegati: number }>;
+  bacheca: Array<{
+    id: string;
+    data: string;
+    titolo: string;
+    categoria?: string;
+    letta: boolean;
+    allegati: number;
+    /** `id` è il numero dell'allegato su ClasseViva (attachNum) */
+    elencoAllegati: Array<{ id: string; nome: string }>;
+    consenso?: { richiesto: boolean };
+  }>;
   /** Giorni senza scuola secondo il calendario di ClasseViva */
   giorniChiusura: string[];
   /** Parti che ClasseViva non ha restituito */
@@ -343,6 +353,18 @@ function classificaAgenda(codice: string, testo: string): TipoAgenda {
 }
 
 type Grezzo = Record<string, unknown>;
+
+/**
+ * Una nota è "da leggere" solo se ClasseViva lo dice in modo esplicito.
+ * Il flag può arrivare come booleano, numero o stringa e con nomi diversi: valori
+ * come "false"/"0"/"N" non vanno scambiati per "letta" (né il contrario).
+ */
+const notaLetta = (n: Record<string, unknown>): boolean => {
+  const valore = n.readStatus ?? n.read ?? n.isRead;
+  if (valore === undefined || valore === null) return true;
+  if (typeof valore === "string") return !["false", "0", "n", "no"].includes(valore.trim().toLowerCase());
+  return Boolean(valore);
+};
 
 const stringa = (v: unknown): string | undefined =>
   typeof v === "string" && v.trim() ? v.trim() : undefined;
@@ -447,10 +469,17 @@ export async function fetchRegistro(session: SessioneClasseViva): Promise<Regist
         const data = stringa(n.evtDate) ?? stringa(n.evtBegin);
         if (!data) return [];
         return [{
-          id: `nota-${categoria}-${n.evtId ?? i}`,
+          id: `nota-${categoria}-${n.evtId ?? `x${i}`}`,
           data: data.slice(0, 10),
-          testo: stringa(n.evtText) ?? "Apri ClasseViva per leggere il testo",
+          // se ClasseViva non lo manda (nota da leggere) lo chiede l'app all'apertura
+          // ClasseViva manda "..." al posto del testo finché la nota non è stata letta
+          testo: (() => {
+            const t = stringa(n.evtText);
+            return t && !/^[\s.…]*$/.test(t) ? t : "";
+          })(),
           autore: stringa(n.authorName),
+          // `readStatus` false = da leggere; se ClasseViva non lo manda, non mostro un falso "da leggere"
+          letta: notaLetta(n),
           categoria:
             { NTTE: "Annotazione", NTCL: "Nota disciplinare", NTWN: "Richiamo", NTST: "Sanzione" }[categoria] ??
             "Nota",
@@ -488,13 +517,20 @@ export async function fetchRegistro(session: SessioneClasseViva): Promise<Regist
       const titolo = stringa(c.cntTitle);
       const data = stringa(c.pubDT) ?? stringa(c.cntValidFrom);
       if (!titolo || !data || c.cntStatus === "deleted") return [];
+      const allegati = elenco(c.attachments);
       return [{
         id: `bacheca-${c.pubId ?? i}`,
         data: data.slice(0, 10),
         titolo,
         categoria: stringa(c.cntCategory),
         letta: c.readStatus === true,
-        allegati: elenco(c.attachments).length,
+        allegati: allegati.length,
+        elencoAllegati: allegati.map((a, n) => ({
+          id: String(a.attachNum ?? n + 1),
+          nome: stringa(a.fileName) ?? `Allegato ${n + 1}`,
+        })),
+        // needSign (firma) e needReply (risposta scritta) non sono gestiti: servono un testo o una firma
+        consenso: c.needJoin === true ? { richiesto: true } : undefined,
       }];
     });
 
@@ -502,4 +538,225 @@ export async function fetchRegistro(session: SessioneClasseViva): Promise<Regist
   } finally {
     clearTimeout(timeout);
   }
+}
+
+/* ---------- comunicazioni di bacheca: lettura, allegati, consenso ---------- */
+
+export class ComunicazioneError extends Error {
+  constructor(
+    message: string,
+    readonly status: 400 | 404 | 502 = 502,
+  ) {
+    super(message);
+    this.name = "ComunicazioneError";
+  }
+}
+
+async function conTimeout<T>(azione: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 25_000);
+  try {
+    return await azione(controller.signal);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+const intestazioni = (session: SessioneClasseViva) => ({ ...BASE_HEADERS, "Z-Auth-Token": session.token });
+
+interface ComunicazioneRef {
+  evtCode: string;
+  pubId: string;
+  allegati: Array<{ num: string; nome: string }>;
+  chiedeAdesione: boolean;
+}
+
+/** Cerca la comunicazione nella bacheca: l'id arriva dal browser, evtCode e pubId vengono sempre da ClasseViva */
+async function trovaComunicazione(
+  session: SessioneClasseViva,
+  id: string,
+  signal: AbortSignal,
+): Promise<ComunicazioneRef> {
+  const pubId = /^bacheca-(\d+)$/.exec(id)?.[1];
+  if (!pubId) throw new ComunicazioneError("Comunicazione non valida.", 400);
+
+  const res = await fetch(`${API_URL}/students/${session.studentId}/noticeboard`, {
+    headers: intestazioni(session),
+    signal,
+  });
+  if (!res.ok) throw new ComunicazioneError(`Bacheca non disponibile (${res.status}).`);
+
+  const dati = (await res.json()) as Grezzo;
+  const c = elenco(dati.items).find((x) => String(x.pubId) === pubId);
+  const evtCode = stringa(c?.evtCode);
+  if (!c || !evtCode || !/^\w+$/.test(evtCode)) throw new ComunicazioneError("Comunicazione non trovata.", 404);
+
+  return {
+    evtCode,
+    pubId,
+    allegati: elenco(c.attachments).map((a, n) => ({
+      num: String(a.attachNum ?? n + 1),
+      nome: stringa(a.fileName) ?? `Allegato ${n + 1}`,
+    })),
+    chiedeAdesione: c.needJoin === true,
+  };
+}
+
+/** Leggere una comunicazione su ClasseViva la segna come letta; la risposta contiene anche il testo */
+async function leggiComunicazione(
+  session: SessioneClasseViva,
+  c: ComunicazioneRef,
+  signal: AbortSignal,
+  corpo?: Record<string, unknown>,
+): Promise<Grezzo> {
+  const res = await fetch(
+    `${API_URL}/students/${session.studentId}/noticeboard/read/${c.evtCode}/${c.pubId}/101`,
+    {
+      method: "POST",
+      headers: {
+        ...intestazioni(session),
+        // senza risposta da inviare il client ufficiale manda un corpo vuoto, non JSON
+        ...(corpo ? {} : { "content-type": "application/x-www-form-urlencoded" }),
+      },
+      body: corpo ? JSON.stringify(corpo) : "",
+      signal,
+    },
+  );
+  if (!res.ok) throw new ComunicazioneError(`ClasseViva ha rifiutato la richiesta (${res.status}).`);
+  return ((await res.json().catch(() => ({}))) as Grezzo) ?? {};
+}
+
+/** Il testo va mostrato come testo semplice, mai come HTML */
+function pulisciTesto(grezzo: string): string {
+  return grezzo
+    .replace(/<\s*br\s*\/?>/gi, "\n")
+    .replace(/<\/(p|div|li|tr|h[1-6])\s*>/gi, "\n")
+    .replace(/<[^>]*>/g, "")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#0?39;|&apos;/gi, "'")
+    .replace(/\r\n?/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+/** Il testo sta in `item.text` nella risposta di lettura; provo anche i nomi alternativi */
+export function estraiTestoComunicazione(risposta: Grezzo): string {
+  const item = (risposta.item ?? {}) as Grezzo;
+  for (const c of [item.text, risposta.text, item.cntText, risposta.cntText, item.message]) {
+    const t = stringa(c);
+    if (t) return pulisciTesto(t);
+  }
+  return "";
+}
+
+/**
+ * Testo di una comunicazione.
+ * ATTENZIONE: per ottenerlo ClasseViva vuole la richiesta di lettura, che la segna come letta (il docente lo vede).
+ */
+export async function leggiTestoComunicazione(session: SessioneClasseViva, id: string): Promise<{ testo: string }> {
+  return conTimeout(async (signal) => {
+    const c = await trovaComunicazione(session, id, signal);
+    const risposta = await leggiComunicazione(session, c, signal);
+    return { testo: estraiTestoComunicazione(risposta) };
+  });
+}
+
+export async function segnaLettaComunicazione(session: SessioneClasseViva, id: string): Promise<void> {
+  await conTimeout(async (signal) => {
+    const c = await trovaComunicazione(session, id, signal);
+    await leggiComunicazione(session, c, signal);
+  });
+}
+
+/** Segna come letta una nota: l'id è quello del registro (`nota-<categoria>-<evtId>`) */
+export async function segnaLettaNota(session: SessioneClasseViva, id: string): Promise<{ testo: string }> {
+  const m = /^nota-(NT[A-Z]{2})-(\d+)$/.exec(id);
+  if (!m) throw new ComunicazioneError("Nota non valida.", 400);
+  return conTimeout(async (signal) => {
+    const res = await fetch(`${API_URL}/students/${session.studentId}/notes/${m[1]}/read/${m[2]}`, {
+      method: "POST",
+      // come per la bacheca: il client ufficiale manda un corpo vuoto, non JSON
+      headers: { ...intestazioni(session), "content-type": "application/x-www-form-urlencoded" },
+      body: "",
+      signal,
+    });
+    if (!res.ok) throw new ComunicazioneError(`ClasseViva ha rifiutato la richiesta (${res.status}).`);
+    // la risposta di lettura contiene anche il testo
+    const corpo = ((await res.json().catch(() => ({}))) as Grezzo) ?? {};
+    const evento = (corpo.event ?? corpo.note ?? {}) as Grezzo;
+    for (const c of [evento.evtText, corpo.evtText, evento.text, corpo.text]) {
+      const t = stringa(c);
+      if (t) return { testo: pulisciTesto(t) };
+    }
+    return { testo: estraiTestoComunicazione(corpo) };
+  });
+}
+
+/** Scarica un allegato: ClasseViva risponde con un redirect a un link firmato temporaneo */
+export async function scaricaAllegatoComunicazione(
+  session: SessioneClasseViva,
+  id: string,
+  numero: string,
+): Promise<{ dati: Buffer; tipo: string; nome: string }> {
+  return conTimeout(async (signal) => {
+    const c = await trovaComunicazione(session, id, signal);
+    const allegato = c.allegati.find((a) => a.num === numero);
+    if (!allegato) throw new ComunicazioneError("Allegato non trovato.", 404);
+
+    const primo = await fetch(
+      `${API_URL}/students/${session.studentId}/noticeboard/attach/${c.evtCode}/${c.pubId}/${allegato.num}`,
+      { headers: intestazioni(session), redirect: "manual", signal },
+    );
+
+    let file = primo;
+    if (primo.status >= 300 && primo.status < 400) {
+      const dove = primo.headers.get("location");
+      const url = dove ? new URL(dove, API_URL) : null;
+      // il link firmato è già autorizzato: niente token di sessione, e solo domini di ClasseViva
+      if (!url || url.protocol !== "https:" || !url.hostname.endsWith(".spaggiari.eu")) {
+        throw new ComunicazioneError("Link dell'allegato non valido.");
+      }
+      file = await fetch(url, { signal });
+    }
+    if (!file.ok) throw new ComunicazioneError(`Allegato non disponibile (${file.status}).`);
+
+    return {
+      dati: Buffer.from(await file.arrayBuffer()),
+      tipo: file.headers.get("content-type") ?? "application/octet-stream",
+      nome: allegato.nome,
+    };
+  });
+}
+
+const comeBooleano = (v: unknown): boolean | undefined =>
+  v === true || v === 1 || v === "1" ? true : v === false || v === 0 || v === "0" ? false : undefined;
+
+/**
+ * Adesione (consenso) a una comunicazione.
+ * ATTENZIONE: il corpo JSON `{ join }` è dedotto dal client ufficiale e NON è documentato né provato.
+ * Per questo, dopo l'invio, rileggo la comunicazione e do successo solo se ClasseViva riporta la scelta
+ * (`reply.replJoin`): se il formato è sbagliato l'utente vede un errore invece di un falso "inviato".
+ */
+export async function inviaConsensoComunicazione(
+  session: SessioneClasseViva,
+  id: string,
+  scelta: "accettato" | "rifiutato",
+): Promise<void> {
+  await conTimeout(async (signal) => {
+    const c = await trovaComunicazione(session, id, signal);
+    if (!c.chiedeAdesione) throw new ComunicazioneError("Questa comunicazione non richiede consenso.", 400);
+
+    const voluto = scelta === "accettato";
+    await leggiComunicazione(session, c, signal, { join: voluto });
+
+    const dopo = await leggiComunicazione(session, c, signal);
+    const reply = (dopo.reply ?? {}) as Grezzo;
+    if (comeBooleano(reply.replJoin) !== voluto) {
+      throw new ComunicazioneError("ClasseViva non ha registrato la risposta. Aprila su ClasseViva per rispondere.");
+    }
+  });
 }

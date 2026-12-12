@@ -12,7 +12,17 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowLeft01Icon, ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { cn } from "@/lib/utils";
 import { coloreMateria, type ColoriMaterie } from "./colori-materie";
-import { storicoLezioni, type RispostaRegistro } from "./orario-collegato";
+import {
+  inviaConsensoBacheca,
+  scaricaAllegatoBacheca,
+  segnaLettaBacheca,
+  segnaLettaNota,
+  storicoLezioni,
+  type AllegatoBacheca,
+  type RispostaRegistro,
+  type StatoConsenso,
+} from "./orario-collegato";
+import { completaStorico, type OrarioSettimanale } from "./orario-ricorrente";
 
 type Voto = RispostaRegistro["voti"][number];
 
@@ -25,12 +35,11 @@ const nomeDocente = (d: string) =>
     .toLowerCase()
     .replace(/(^|[\s'’-])(\p{L})/gu, (_, sep: string, c: string) => sep + c.toUpperCase());
 
-const inizialiDocente = (d: string) =>
-  nomeDocente(d)
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((p) => p.charAt(0))
-    .join("");
+/** "Rossi Mario" → ["Rossi", "Mario"]; l'ultima parola è il nome, il resto il cognome (anche composto) */
+const cognomeENome = (d: string): [string, string] => {
+  const parti = nomeDocente(d).split(/\s+/);
+  return parti.length < 2 ? [parti[0], ""] : [parti.slice(0, -1).join(" "), parti[parti.length - 1]];
+};
 
 function formatData(k: string): string {
   const [y, m, d] = k.split("-").map(Number);
@@ -331,7 +340,8 @@ function Andamento({ voti, colore, altezza = 44 }: { voti: Voto[]; colore: strin
             y1="50"
             x2="100"
             y2="50"
-            stroke="var(--bv-line)"
+            stroke="var(--bv-mu)"
+            strokeOpacity="0.4"
             strokeWidth="1"
             strokeDasharray="3 3"
             vectorEffect="non-scaling-stroke"
@@ -404,7 +414,7 @@ function TesseraMedia({ titolo, voti, onApri }: { titolo: string; voti: Voto[]; 
       onClick={onApri}
       aria-label={`${titolo}. Apri il dettaglio`}
       style={stile}
-      className={cn(classi, "transition-transform hover:brightness-110 active:scale-[0.98]")}
+      className={cn(classi, "transition-transform hover:border-white/15 active:scale-[0.98]")}
     >
       {corpo}
     </button>
@@ -454,6 +464,8 @@ export function PaginaVoti({
   colori,
   numeroPeriodi = 2,
   tipoPeriodo = "periodo",
+  materiaIniziale,
+  alChiudere,
 }: {
   dati: RispostaRegistro;
   colori?: ColoriMaterie;
@@ -461,8 +473,12 @@ export function PaginaVoti({
   numeroPeriodi?: number;
   /** Come chiama la scuola i periodi: "periodo", "quadrimestre", "trimestre" */
   tipoPeriodo?: string;
+  /** Se presente, la pagina si apre già sul dettaglio di questa materia (nome in maiuscolo, come nel registro) */
+  materiaIniziale?: string;
+  /** Se presente, la freccia indietro e Esc del dettaglio chiamano questa funzione invece di tornare all'elenco */
+  alChiudere?: () => void;
 }) {
-  const [aperta, setAperta] = useState<string | null>(null);
+  const [aperta, setAperta] = useState<string | null>(materiaIniziale ?? null);
   const [periodoScelto, setPeriodoScelto] = useState<string | null>(null);
   const contenuto = useRef<HTMLDivElement>(null);
   const posizione = useRef(0);
@@ -490,14 +506,17 @@ export function PaginaVoti({
     if (el) el.scrollTop = inDettaglio ? 0 : posizione.current;
   }, [inDettaglio]);
 
+  const chiudiDettaglio = () => (alChiudere ? alChiudere() : setAperta(null));
+
   useEffect(() => {
     if (!inDettaglio) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setAperta(null);
+      if (e.key === "Escape") chiudiDettaglio();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [inDettaglio]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inDettaglio, alChiudere]);
 
   if (inDettaglio && aperta !== null) {
     return (
@@ -508,7 +527,7 @@ export function PaginaVoti({
             ? conta(votiAperta.length)
             : `${votiMostrati.length} di ${conta(votiAperta.length)}`
         }
-        indietro={() => setAperta(null)}
+        indietro={chiudiDettaglio}
         contenutoRef={contenuto}
         vuota={false}
       >
@@ -669,24 +688,35 @@ export function PaginaMaterie({
   dati,
   colori,
   eventi,
+  numeroPeriodi = 2,
+  tipoPeriodo = "periodo",
+  orario,
 }: {
   dati: RispostaRegistro;
   colori?: ColoriMaterie;
   /** Compiti ed eventi, per mostrare il prossimo di ogni materia. Senza, la voce risulta "non disponibile" */
   eventi?: EventoMateria[];
+  /** Orario ripetuto: se presente, le ore che il docente non ha registrato nei giorni passati si prendono da qui */
+  orario?: OrarioSettimanale;
+  /** Come in PaginaVoti: servono quando dalla card Media si apre il dettaglio dei voti */
+  numeroPeriodi?: number;
+  tipoPeriodo?: string;
 }) {
   const [aperta, setAperta] = useState<string | null>(null);
   const [sezione, setSezione] = useState<"lezioni" | "verifiche">("lezioni");
+  const [inVoti, setInVoti] = useState(false);
   const contenuto = useRef<HTMLDivElement>(null);
   const posizione = useRef(0);
 
-  const materie = raggruppaPerMateria(storicoLezioni(dati));
+  const storico = storicoLezioni(dati);
+  const materie = raggruppaPerMateria(orario ? completaStorico(storico, orario, new Set(dati.giorniChiusura)) : storico);
   const corrente = aperta === null ? undefined : materie.find(([m]) => m === aperta);
   const inDettaglio = corrente !== undefined;
 
   function apri(materia: string) {
     posizione.current = contenuto.current?.scrollTop ?? 0;
     setSezione("lezioni");
+    setInVoti(false);
     setAperta(materia);
   }
 
@@ -697,13 +727,14 @@ export function PaginaMaterie({
   }, [inDettaglio]);
 
   useEffect(() => {
-    if (!inDettaglio) return;
+    // con i voti aperti Esc lo gestisce PaginaVoti
+    if (!inDettaglio || inVoti) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setAperta(null);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [inDettaglio]);
+  }, [inDettaglio, inVoti]);
 
   const infoMateria = (materia: string, lezioni: Lezione[]) => {
     const docenti = [...new Set(lezioni.flatMap((l) => (l.docente ? [l.docente] : [])))];
@@ -711,12 +742,24 @@ export function PaginaMaterie({
     return { docenti, voti, m: media(voti), prossimo: prossimoEvento(materia, eventi) };
   };
 
+  if (corrente && inVoti) {
+    return (
+      <PaginaVoti
+        dati={dati}
+        colori={colori}
+        numeroPeriodi={numeroPeriodi}
+        tipoPeriodo={tipoPeriodo}
+        materiaIniziale={corrente[0]}
+        alChiudere={() => setInVoti(false)}
+      />
+    );
+  }
+
   if (corrente) {
     const [materia, lezioni] = corrente;
     const { docenti, voti, m, prossimo } = infoMateria(materia, lezioni);
     const elenco = lezioniUniche(lezioni);
     const colore = coloreMateria(materia, colori);
-    const ultimiVoti = recenti(voti).slice(0, 4);
     const oggi = oggiChiave();
     const verificheProgramma = (eventi ?? [])
       .filter(
@@ -726,14 +769,15 @@ export function PaginaMaterie({
           /verific|interrogaz/i.test(`${e.tipo ?? ""} ${e.titolo}`),
       )
       .sort((a, b) => a.data.localeCompare(b.data));
-    const votiRecenti = recenti(voti);
+    // un giorno di verifica = un giorno in cui c'è almeno un voto; mostro la lezione di quel giorno
+    const giorniVerifica = [...new Set(voti.map((v) => v.data))].sort((a, b) => b.localeCompare(a));
     return (
       <Pagina
         titolo={nome(materia)}
         riepilogo={
           sezione === "lezioni"
             ? `${elenco.length} ${elenco.length === 1 ? "lezione" : "lezioni"}`
-            : `${voti.length} ${voti.length === 1 ? "verifica" : "verifiche"}`
+            : `${giorniVerifica.length} ${giorniVerifica.length === 1 ? "verifica" : "verifiche"}`
         }
         indietro={() => setAperta(null)}
         contenutoRef={contenuto}
@@ -742,51 +786,13 @@ export function PaginaMaterie({
         <div className="grid shrink-0 grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-2.5">
           <InfoTessera
             titolo="Media"
-            onApri={voti.length > 0 ? () => setSezione("verifiche") : undefined}
+            onApri={voti.length > 0 ? () => setInVoti(true) : undefined}
             etichettaApri={`Media ${formatMedia(m)}. Apri i voti di ${nome(materia)}`}
           >
             <div className="flex items-center gap-3">
               <Cerchio valore={m} testo={formatMedia(m)} dimensione={52} />
               <p className={PICCOLO}>{voti.length === 0 ? "Nessun voto" : conta(voti.length)}</p>
             </div>
-            {ultimiVoti.length > 0 && (
-              <div className="mt-2 min-w-0">
-                <p className={cn(PICCOLO, "mb-1.5")}>Ultimi voti</p>
-                <ul className="space-y-1.5">
-                  {ultimiVoti.map((v) => (
-                    <li key={v.id} className="flex items-center gap-2.5">
-                      <Pastiglia valore={v.numero} testo={v.valore} piccola />
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-[0.85rem] leading-tight font-semibold">{formatDataBreve(v.data)}</span>
-                        <span className={cn(PICCOLO, "block truncate leading-tight")}>
-                          {v.tipo || (v.numero === undefined ? "Non fa media" : "Voto")}
-                        </span>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </InfoTessera>
-          <InfoTessera titolo={docenti.length === 1 ? "Docente" : "Docenti"}>
-            {docenti.length === 0 ? (
-              <p className={PICCOLO}>Non indicato</p>
-            ) : (
-              <ul className="space-y-1.5">
-                {docenti.map((d) => (
-                  <li key={d} className="flex items-center gap-2.5">
-                    <span
-                      aria-hidden
-                      className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-[0.75rem] font-bold"
-                      style={{ backgroundColor: `color-mix(in srgb, ${colore} 18%, transparent)`, color: colore }}
-                    >
-                      {inizialiDocente(d)}
-                    </span>
-                    <span className="min-w-0 text-[0.9rem] font-semibold break-words">{nomeDocente(d)}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
           </InfoTessera>
           <InfoTessera titolo="Ore svolte">
             <p className="text-[1.6rem] leading-none font-bold" style={{ fontFamily: "var(--font-display)", color: colore }}>
@@ -808,6 +814,24 @@ export function PaginaMaterie({
               <p className={PICCOLO}>Niente in programma</p>
             )}
           </InfoTessera>
+        </div>
+
+        <div className="flex shrink-0 flex-wrap items-baseline gap-x-4 gap-y-1 rounded-[16px] border border-[var(--bv-line)] bg-[var(--bv-s1)] px-4 py-2.5">
+          <p className="text-[0.78rem] font-semibold text-[var(--bv-mu)]">{docenti.length === 1 ? "Docente" : "Docenti"}</p>
+          <p className={cn("min-w-0 flex-1 text-[0.9rem] break-words", docenti.length === 0 && "text-[var(--bv-mu)]")}>
+            {docenti.length === 0
+              ? "Non indicato"
+              : docenti.map((d, i) => {
+                  const [cognome, nomeProprio] = cognomeENome(d);
+                  return (
+                    <span key={d}>
+                      {cognome}
+                      {nomeProprio && ` ${nomeProprio}`}
+                      {i < docenti.length - 1 && ", "}
+                    </span>
+                  );
+                })}
+          </p>
         </div>
 
         <div role="group" aria-label="Mostra lezioni o verifiche" className="flex shrink-0 flex-wrap gap-2">
@@ -869,30 +893,57 @@ export function PaginaMaterie({
                 </ul>
               </>
             )}
-            {votiRecenti.length === 0 && verificheProgramma.length === 0 ? (
+            {giorniVerifica.length === 0 && verificheProgramma.length === 0 ? (
               <p className="rounded-[16px] border border-dashed border-[var(--bv-line)] px-6 py-8 text-center text-[0.9rem] text-[var(--bv-mu)]">
                 Non ci sono verifiche per questa materia
               </p>
             ) : (
-              votiRecenti.length > 0 && (
+              giorniVerifica.length > 0 && (
                 <>
                   <p className="mt-1 text-[0.85rem] font-semibold text-[var(--bv-mu)]">Svolte</p>
                   <ul className="space-y-2">
-                    {votiRecenti.map((v) => (
-                      <li
-                        key={v.id}
-                        className="flex items-start gap-3 rounded-[14px] border border-[var(--bv-line)] bg-[var(--bv-s1)] px-3 py-2.5"
-                      >
-                        <Pastiglia valore={v.numero} testo={v.valore} piccola />
-                        <div className="min-w-0 flex-1">
-                          <p className="text-[0.9rem] font-semibold">{formatData(v.data)}</p>
-                          <p className={PICCOLO}>
-                            {[v.tipo, v.numero === undefined ? "Non fa media" : undefined].filter(Boolean).join(" · ")}
-                          </p>
-                          {v.commento && <p className={cn(PICCOLO, "break-words")}>{v.commento}</p>}
-                        </div>
-                      </li>
-                    ))}
+                    {giorniVerifica.map((giorno) => {
+                      const delGiorno = elenco.filter((e) => e.lezione.data === giorno);
+                      const conArgomento = delGiorno.filter((e) => e.lezione.argomento?.trim());
+                      // se il docente non ha scritto la lezione: descrizione del voto, altrimenti solo il tipo di prova
+                      const daiVoti = [
+                        ...new Set(
+                          voti
+                            .filter((v) => v.data === giorno)
+                            .map((v) => v.commento?.trim() || v.tipo?.trim() || "Verifica"),
+                        ),
+                      ];
+                      const docenteGiorno = delGiorno.find((e) => e.lezione.docente)?.lezione.docente;
+                      return (
+                        <li
+                          key={giorno}
+                          className="rounded-[14px] border border-[var(--bv-line)] bg-[var(--bv-s1)] px-3 py-2.5"
+                        >
+                          <p className="text-[0.9rem] font-semibold">{formatData(giorno)}</p>
+                          {conArgomento.length > 0 ? (
+                            conArgomento.map(({ lezione: l, ore }) => (
+                              <div key={`${l.argomento}|${l.docente ?? ""}`}>
+                                <p className="text-[0.9rem] break-words">{l.argomento}</p>
+                                <p className={PICCOLO}>
+                                  {[l.docente ? nomeDocente(l.docente) : undefined, ore > 1 ? contaOre(ore) : undefined]
+                                    .filter(Boolean)
+                                    .join(" · ")}
+                                </p>
+                              </div>
+                            ))
+                          ) : (
+                            <>
+                              {daiVoti.map((testo) => (
+                                <p key={testo} className="text-[0.9rem] break-words">
+                                  {testo}
+                                </p>
+                              ))}
+                              {docenteGiorno && <p className={PICCOLO}>{nomeDocente(docenteGiorno)}</p>}
+                            </>
+                          )}
+                        </li>
+                      );
+                    })}
                   </ul>
                 </>
               )
@@ -997,48 +1048,6 @@ function BloccoData({ data, colore, grande }: { data: string; colore: string; gr
   );
 }
 
-/** Tessere cliccabili che fanno da filtro: un tocco seleziona, un secondo tocco toglie il filtro */
-function FiltroTessere({
-  voci,
-  scelto,
-  onScegli,
-  etichetta,
-}: {
-  voci: Array<{ chiave: string; titolo: string; valore: number; colore: string }>;
-  scelto: string | null;
-  onScegli: (chiave: string | null) => void;
-  etichetta: string;
-}) {
-  return (
-    <div role="group" aria-label={etichetta} className="grid shrink-0 grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-2.5">
-      {voci.map((v) => {
-        const attivo = scelto === v.chiave;
-        return (
-          <button
-            key={v.chiave}
-            type="button"
-            aria-pressed={attivo}
-            onClick={() => onScegli(attivo ? null : v.chiave)}
-            style={{
-              backgroundColor: `color-mix(in srgb, ${v.colore} ${attivo ? 16 : 7}%, var(--bv-s1))`,
-              borderColor: attivo ? v.colore : undefined,
-            }}
-            className="flex flex-col gap-1 rounded-[18px] border border-[var(--bv-line)] p-3.5 text-left transition-all hover:brightness-110 active:scale-[0.98]"
-          >
-            <span className="text-[0.78rem] leading-tight font-semibold text-[var(--bv-mu)]">{v.titolo}</span>
-            <span
-              className="text-[1.9rem] leading-none font-bold"
-              style={{ fontFamily: "var(--font-display)", color: v.valore === 0 ? "var(--bv-mu)" : v.colore }}
-            >
-              {v.valore}
-            </span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 /** Riga dell'elenco: tutta cliccabile, con barra colorata a sinistra */
 function RigaApribile({
   colore,
@@ -1077,15 +1086,33 @@ function RigaApribile({
 }
 
 /** Intestazione grande del dettaglio: data a sinistra, titolo e sottotitolo a destra */
-function TestataDettaglio({ data, colore, titolo, sotto }: { data: string; colore: string; titolo: string; sotto?: string }) {
+function TestataDettaglio({
+  data,
+  colore,
+  titolo,
+  sotto,
+  coloraTitolo,
+}: {
+  data: string;
+  colore: string;
+  titolo: string;
+  sotto?: ReactNode;
+  /** Se true il titolo stesso prende `colore` (es. rosso quando è da leggere), non solo lo sfondo */
+  coloraTitolo?: boolean;
+}) {
   return (
     <div
       className="flex shrink-0 items-center gap-4 rounded-[20px] border border-[var(--bv-line)] p-4"
       style={{ backgroundColor: `color-mix(in srgb, ${colore} 9%, var(--bv-s1))` }}
     >
       <BloccoData data={data} colore={colore} grande />
-      <div className="min-w-0">
-        <p className="text-[1.15rem] leading-tight font-bold break-words">{titolo}</p>
+      <div className="min-w-0 flex-1">
+        <p
+          className="text-[1.15rem] leading-tight font-bold break-words"
+          style={coloraTitolo ? { color: colore } : undefined}
+        >
+          {titolo}
+        </p>
         {sotto && <p className={cn(PICCOLO, "mt-1 first-letter:uppercase")}>{sotto}</p>}
       </div>
     </div>
@@ -1135,6 +1162,8 @@ const COLORE_ASSENZA = "#ef4444";
 const COLORE_RITARDO = "#f59e0b";
 const COLORE_USCITA = "#3b82f6";
 
+type FiltroAssenze = "tutte" | "Assenza" | "Ritardo" | "Uscita anticipata" | "daGiustificare";
+
 function coloreAssenza(tipo: string): string {
   if (tipo === "Assenza") return COLORE_ASSENZA;
   if (tipo === "Ritardo") return COLORE_RITARDO;
@@ -1146,7 +1175,7 @@ function coloreAssenza(tipo: string): string {
  * Colonne per mese su tutto l'anno scolastico (da settembre a giugno), anche i mesi senza assenze (0).
  * Se i dati escono da quell'intervallo, il grafico si allarga per includerli.
  */
-function AssenzePerMese({ assenze }: { assenze: Array<{ data: string }> }) {
+function AssenzePerMese({ assenze, colore }: { assenze: Array<{ data: string }>; colore: string }) {
   const conteggio = new Map<string, number>();
   for (const a of assenze) conteggio.set(a.data.slice(0, 7), (conteggio.get(a.data.slice(0, 7)) ?? 0) + 1);
 
@@ -1191,7 +1220,7 @@ function AssenzePerMese({ assenze }: { assenze: Array<{ data: string }> }) {
                   backgroundColor:
                     n === 0
                       ? "var(--bv-line)"
-                      : `color-mix(in srgb, ${COLORE_ASSENZA} ${35 + (n / max) * 55}%, transparent)`,
+                      : `color-mix(in srgb, ${colore} ${35 + (n / max) * 55}%, transparent)`,
                 }}
               />
               <span className="text-[0.7rem] font-semibold text-[var(--bv-mu)] uppercase">{mese}</span>
@@ -1206,11 +1235,22 @@ function AssenzePerMese({ assenze }: { assenze: Array<{ data: string }> }) {
 export function PaginaAssenze({ dati }: { dati: RispostaRegistro }) {
   const assenze = dati.assenze ?? [];
   const { aperto, apri, chiudi, contenuto } = useDettaglio();
-  const [tipoScelto, setTipoScelto] = useState<string | null>(null);
+  const [filtro, setFiltro] = useState<FiltroAssenze>("tutte");
 
   const corrente = aperto === null ? undefined : assenze.find((a) => String(a.id) === aperto);
   const quante = (tipo: string) => assenze.filter((a) => a.tipo === tipo).length;
   const daGiustificare = assenze.filter((a) => !a.giustificata).length;
+  // numeri accanto al titolo, come "28 voti" nei Voti: sempre tutti e tre i tipi, anche a zero
+  const conteggio = (tipo: string, singolare: string, plurale: string) =>
+    `${quante(tipo)} ${quante(tipo) === 1 ? singolare : plurale}`;
+  const riepilogoAssenze = [
+    conteggio("Assenza", "assenza", "assenze"),
+    conteggio("Ritardo", "ritardo", "ritardi"),
+    conteggio("Uscita anticipata", "uscita anticipata", "uscite anticipate"),
+    daGiustificare > 0 ? `${daGiustificare} da giustificare` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   if (corrente) {
     const colore = coloreAssenza(corrente.tipo);
@@ -1248,33 +1288,53 @@ export function PaginaAssenze({ dati }: { dati: RispostaRegistro }) {
     );
   }
 
-  const mostrate = recenti(assenze).filter((a) => tipoScelto === null || a.tipo === tipoScelto);
+  const mostrate = recenti(assenze).filter((a) =>
+    filtro === "tutte" ? true : filtro === "daGiustificare" ? !a.giustificata : a.tipo === filtro,
+  );
+  // il grafico segue il filtro e prende il colore del tipo scelto
+  const coloreGrafico = filtro === "Assenza" || filtro === "Ritardo" || filtro === "Uscita anticipata" ? coloreAssenza(filtro) : COLORE_ASSENZA;
 
   return (
     <Pagina
       titolo="Assenze"
-      riepilogo={daGiustificare > 0 ? `${daGiustificare} da giustificare` : undefined}
+      riepilogo={riepilogoAssenze || undefined}
       mancante={dati.mancanti.includes("assenze")}
       vuota={assenze.length === 0}
       contenutoRef={contenuto}
     >
-      <FiltroTessere
-        etichetta="Filtra per tipo"
-        scelto={tipoScelto}
-        onScegli={setTipoScelto}
+      <FiltroBottoni
+        etichetta="Filtra le assenze"
+        scelto={filtro}
+        onScegli={setFiltro}
         voci={[
-          { chiave: "Assenza", titolo: "Assenze", valore: quante("Assenza"), colore: COLORE_ASSENZA },
-          { chiave: "Ritardo", titolo: "Ritardi", valore: quante("Ritardo"), colore: COLORE_RITARDO },
-          { chiave: "Uscita anticipata", titolo: "Uscite anticipate", valore: quante("Uscita anticipata"), colore: COLORE_USCITA },
+          { chiave: "tutte", titolo: "Tutte" },
+          { chiave: "Assenza", titolo: "Assenze" },
+          { chiave: "Ritardo", titolo: "Ritardi" },
+          { chiave: "Uscita anticipata", titolo: "Uscite anticipate" },
+          ...(daGiustificare > 0 ? [{ chiave: "daGiustificare" as const, titolo: "Da giustificare" }] : []),
         ]}
       />
-      <AssenzePerMese assenze={assenze} />
+      <AssenzePerMese assenze={mostrate} colore={coloreGrafico} />
       {mostrate.length === 0 && (
         <p className="rounded-[14px] border border-[var(--bv-line)] bg-[var(--bv-s1)] px-3 py-4 text-center text-[0.9rem] font-semibold text-[var(--bv-mu)]">
           Niente da mostrare per questo filtro
         </p>
       )}
-      {mostrate.map((a) => {
+      {(
+        [
+          ["Assenza", "Assenze"],
+          ["Ritardo", "Ritardi"],
+          ["Uscita anticipata", "Uscite anticipate"],
+        ] as const
+      ).map(([tipo, plurale]) => {
+        const elenco = mostrate.filter((a) => a.tipo === tipo);
+        if (elenco.length === 0) return null;
+        return (
+          <section key={tipo} aria-label={plurale} className="flex shrink-0 flex-col gap-2">
+            <p className="mt-1 text-[0.85rem] font-semibold text-[var(--bv-mu)]">
+              {plurale} · {elenco.length}
+            </p>
+            {elenco.map((a) => {
         const colore = coloreAssenza(a.tipo);
         return (
           <RigaApribile
@@ -1296,6 +1356,9 @@ export function PaginaAssenze({ dati }: { dati: RispostaRegistro }) {
             </span>
           </RigaApribile>
         );
+            })}
+          </section>
+        );
       })}
     </Pagina>
   );
@@ -1306,42 +1369,40 @@ export function PaginaAssenze({ dati }: { dati: RispostaRegistro }) {
 const COLORE_DA_LEGGERE = "var(--bv-red)";
 const COLORE_LETTA = "var(--bv-mu)";
 
-export type AllegatoBacheca = { id: string | number; nome: string; dimensione?: string };
-export type StatoConsenso = "accettato" | "rifiutato";
-
-type ComunicazioneBase = NonNullable<RispostaRegistro["bacheca"]>[number];
-
-/** Comunicazione di bacheca. L'elenco degli allegati e il consenso sono opzionali: compaiono solo se i dati li forniscono */
-export type Comunicazione = ComunicazioneBase & {
-  elencoAllegati?: AllegatoBacheca[];
-  /** `richiesto`: la comunicazione chiede di confermare o negare il consenso; `stato`: risposta già data */
-  consenso?: { richiesto: boolean; stato?: StatoConsenso | null };
-};
+export type Comunicazione = NonNullable<RispostaRegistro["bacheca"]>[number];
 
 export function PaginaBacheca({
   dati,
-  onScarica,
-  onConsenso,
+  onScarica = (c, a) => scaricaAllegatoBacheca(c.id, a),
+  onConsenso = (c, scelta) => inviaConsensoBacheca(c.id, scelta),
+  onSegnaLetta = (c) => segnaLettaBacheca(c.id),
 }: {
   dati: RispostaRegistro;
-  /** Scarica un allegato. Se lancia un errore, viene mostrato nel dettaglio */
+  /** Scarica un allegato (di default chiama `/api/bacheca/:id/allegati/:allegato`). Se lancia un errore, viene mostrato nel dettaglio */
   onScarica?: (comunicazione: Comunicazione, allegato: AllegatoBacheca) => void | Promise<void>;
-  /** Registra la scelta di consenso. Se lancia un errore, la scelta non viene salvata e l'errore viene mostrato */
+  /** Registra la scelta di consenso (di default `POST /api/bacheca/:id/consenso`). Se lancia un errore, la scelta non viene salvata e l'errore viene mostrato */
   onConsenso?: (comunicazione: Comunicazione, scelta: StatoConsenso) => void | Promise<void>;
+  /** Segna come letta una comunicazione (di default `POST /api/bacheca/:id/letta`). Se lancia un errore, resta da leggere */
+  onSegnaLetta?: (comunicazione: Comunicazione) => void | Promise<void>;
 }) {
-  const bacheca = (dati.bacheca ?? []) as Comunicazione[];
+  const bacheca = dati.bacheca ?? [];
   const { aperto, apri, chiudi, contenuto } = useDettaglio();
   const [filtro, setFiltro] = useState<"tutte" | "nuove" | "allegati" | "consenso">("tutte");
+  const [lette, setLette] = useState<ReadonlySet<string>>(new Set());
   const [risposte, setRisposte] = useState<Record<string, StatoConsenso>>({});
   const [occupato, setOccupato] = useState<string | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
   const [daConfermare, setDaConfermare] = useState<StatoConsenso | null>(null);
+  const [testi, setTesti] = useState<Record<string, string>>({});
+  const [testoInCaricamento, setTestoInCaricamento] = useState<string | null>(null);
+  const [erroriTesto, setErroriTesto] = useState<Record<string, string>>({});
 
+  const giaLetta = (c: Comunicazione) => c.letta || lette.has(String(c.id));
   const statoConsenso = (c: Comunicazione): StatoConsenso | null => risposte[String(c.id)] ?? c.consenso?.stato ?? null;
   const consensoInAttesa = (c: Comunicazione) => c.consenso?.richiesto === true && statoConsenso(c) === null;
 
   const corrente = aperto === null ? undefined : bacheca.find((c) => String(c.id) === aperto);
-  const nuove = bacheca.filter((c) => !c.letta).length;
+  const nuove = bacheca.filter((c) => !giaLetta(c)).length;
   const conAllegati = bacheca.filter((c) => c.allegati > 0).length;
   const inAttesa = bacheca.filter(consensoInAttesa).length;
   const allegatiTesto = (n: number) => (n === 0 ? "Nessun allegato" : `${n} ${n === 1 ? "allegato" : "allegati"}`);
@@ -1349,7 +1410,20 @@ export function PaginaBacheca({
   function apriComunicazione(id: string | number) {
     setErrore(null);
     setDaConfermare(null);
+    setErroriTesto((prima) => {
+      const { [String(id)]: _scartato, ...resto } = prima;
+      return resto;
+    });
     apri(id);
+  }
+
+  /** Il testo non è nell'elenco: lo chiedo al server appena apri la comunicazione */
+  async function caricaTesto(c: Comunicazione) {
+    const id = String(c.id);
+    const res = await fetch(`/api/bacheca/testo?id=${encodeURIComponent(id)}`, { method: "POST" });
+    const corpo = (await res.json().catch(() => ({}))) as { testo?: string; error?: string };
+    if (!res.ok) throw new Error(corpo.error ?? "Impossibile aprire la comunicazione.");
+    setTesti((prima) => ({ ...prima, [id]: corpo.testo ?? "" }));
   }
 
   async function esegui(chiave: string, azione: () => void | Promise<void>, alSuccesso?: () => void) {
@@ -1369,39 +1443,90 @@ export function PaginaBacheca({
     "rounded-[12px] border px-3.5 py-2 text-[0.85rem] font-semibold transition-colors active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50";
   const neutro = "border-[var(--bv-line)] bg-[var(--bv-s2)] hover:bg-[var(--bv-s3)]";
 
+  const idAperto = corrente ? String(corrente.id) : null;
+  useEffect(() => {
+    if (!corrente || idAperto === null) return;
+    if (corrente.testo || idAperto in testi || idAperto in erroriTesto) return;
+    let annullato = false;
+    setTestoInCaricamento(idAperto);
+    caricaTesto(corrente)
+      .catch((e) => {
+        if (!annullato) {
+          setErroriTesto((prima) => ({
+            ...prima,
+            [idAperto]: e instanceof Error && e.message ? e.message : "Impossibile caricare il testo.",
+          }));
+        }
+      })
+      .finally(() => setTestoInCaricamento((c) => (c === idAperto ? null : c)));
+    return () => {
+      annullato = true;
+    };
+    // si rilancia solo quando cambia la comunicazione aperta
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idAperto]);
+
   if (corrente) {
-    const colore = corrente.letta ? COLORE_LETTA : COLORE_DA_LEGGERE;
+    const colore = giaLetta(corrente) ? COLORE_LETTA : COLORE_DA_LEGGERE;
     const stato = statoConsenso(corrente);
     const chiede = corrente.consenso?.richiesto === true;
-    const elenco = corrente.elencoAllegati ?? [];
+    // se il server non manda l'elenco, un pulsante per ogni allegato: il server lo riconosce dal numero (1, 2, ...)
+    const elenco: AllegatoBacheca[] = corrente.elencoAllegati?.length
+      ? corrente.elencoAllegati
+      : Array.from({ length: corrente.allegati }, (_, i) => ({ id: String(i + 1), nome: `Allegato ${i + 1}` }));
     const chiaveConsenso = `consenso-${corrente.id}`;
+    const chiaveLetta = `letta-${corrente.id}`;
+
+    const idCorrente = String(corrente.id);
+    const testoCaricato = idCorrente in testi;
+    const testo = corrente.testo || testi[idCorrente];
 
     return (
       <Pagina titolo="Comunicazione" riepilogo={formatDataBreve(corrente.data)} indietro={chiudi} contenutoRef={contenuto} vuota={false}>
-        <TestataDettaglio data={corrente.data} colore={colore} titolo={corrente.titolo} sotto={formatDataEstesa(corrente.data)} />
+        <TestataDettaglio
+          data={corrente.data}
+          colore={colore}
+          titolo={corrente.titolo}
+          coloraTitolo={!giaLetta(corrente)}
+          sotto={
+            giaLetta(corrente) ? (
+              formatDataEstesa(corrente.data)
+            ) : (
+              <>
+                <span className="font-bold" style={{ color: colore }}>
+                  Da leggere
+                </span>{" "}
+                · {formatDataEstesa(corrente.data)}
+              </>
+            )
+          }
+        />
 
-        <div className="grid shrink-0 grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-2.5">
-          <InfoTessera titolo="Categoria">
-            <p className={cn("text-[0.9rem] break-words", corrente.categoria ? "font-semibold" : "text-[var(--bv-mu)]")}>
-              {corrente.categoria || "Non indicata"}
+        <p className={PICCOLO}>
+          {[corrente.categoria, corrente.allegati > 0 ? allegatiTesto(corrente.allegati) : undefined].filter(Boolean).join(" · ") ||
+            "Nessuna categoria indicata"}
+        </p>
+
+        {testo ? (
+          <p className="shrink-0 text-[0.95rem] leading-relaxed break-words whitespace-pre-wrap">{testo}</p>
+        ) : (
+          testoInCaricamento === idCorrente ? (
+            <p className="shrink-0 rounded-[16px] border border-dashed border-[var(--bv-line)] px-4 py-4 text-[0.88rem] text-[var(--bv-mu)]">
+              Carico il testo…
             </p>
-          </InfoTessera>
-          <InfoTessera titolo="Allegati">
+          ) : erroriTesto[idCorrente] ? (
             <p
-              className="text-[1.6rem] leading-none font-bold"
-              style={{ fontFamily: "var(--font-display)", color: corrente.allegati > 0 ? "var(--bv-tx)" : "var(--bv-mu)" }}
+              role="alert"
+              className="shrink-0 rounded-[16px] border border-dashed border-[var(--bv-line)] px-4 py-4 text-[0.88rem] font-semibold text-[var(--bv-red-tx)]"
             >
-              {corrente.allegati}
+              {erroriTesto[idCorrente]}
             </p>
-            <p className={PICCOLO}>{allegatiTesto(corrente.allegati)}</p>
-          </InfoTessera>
-          <InfoTessera titolo="Stato">
-            <p className="text-[1.05rem] leading-tight font-bold" style={{ color: colore }}>
-              {corrente.letta ? "Letta" : "Da leggere"}
+          ) : testoCaricato ? (
+            <p className="shrink-0 rounded-[16px] border border-dashed border-[var(--bv-line)] px-4 py-4 text-[0.88rem] text-[var(--bv-mu)]">
+              Questa comunicazione non ha un testo.
             </p>
-            <p className={PICCOLO}>{corrente.letta ? "Già vista su ClasseViva." : "Non ancora aperta su ClasseViva."}</p>
-          </InfoTessera>
-        </div>
+          ) : null
+        )}
 
         {errore && (
           <p
@@ -1410,6 +1535,29 @@ export function PaginaBacheca({
           >
             {errore}
           </p>
+        )}
+
+        {!giaLetta(corrente) && (
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-[18px] border border-[color-mix(in_srgb,var(--bv-red)_50%,var(--bv-line))] bg-[var(--bv-s1)] p-4">
+            <div className="min-w-0">
+              <p className="text-[0.92rem] font-semibold">Comunicazione da leggere</p>
+              <p className={PICCOLO}>Quando l&apos;hai letta, segnalalo a ClasseViva.</p>
+            </div>
+            <button
+              type="button"
+              disabled={occupato === chiaveLetta}
+              onClick={() =>
+                esegui(
+                  chiaveLetta,
+                  () => onSegnaLetta(corrente),
+                  () => setLette((prec) => new Set(prec).add(String(corrente.id))),
+                )
+              }
+              className={cn(bottone, "border-transparent bg-[var(--bv-tx)] text-[var(--bv-bg)]")}
+            >
+              {occupato === chiaveLetta ? "Invio…" : "Segna come letta"}
+            </button>
+          </div>
         )}
 
         {chiede && (
@@ -1486,12 +1634,7 @@ export function PaginaBacheca({
         {corrente.allegati > 0 && (
           <div className="shrink-0">
             <p className="mb-2 text-[0.85rem] font-semibold text-[var(--bv-mu)]">Allegati</p>
-            {elenco.length === 0 ? (
-              <p className="rounded-[14px] border border-dashed border-[var(--bv-line)] px-4 py-3 text-[0.88rem] text-[var(--bv-mu)]">
-                L&apos;elenco degli allegati non è disponibile qui: aprili su ClasseViva.
-              </p>
-            ) : (
-              <ul className="space-y-2">
+            <ul className="space-y-2">
                 {elenco.map((a) => {
                   const chiave = `allegato-${corrente.id}-${a.id}`;
                   return (
@@ -1515,20 +1658,15 @@ export function PaginaBacheca({
                     </li>
                   );
                 })}
-              </ul>
-            )}
+            </ul>
           </div>
         )}
-
-        <p className="rounded-[16px] border border-dashed border-[var(--bv-line)] px-4 py-4 text-[0.88rem] text-[var(--bv-mu)]">
-          Il testo completo si legge su ClasseViva: da qui vedi quando è stata pubblicata, gli allegati e la risposta al consenso.
-        </p>
       </Pagina>
     );
   }
 
   const mostrate = recenti(bacheca).filter((c) =>
-    filtro === "nuove" ? !c.letta : filtro === "allegati" ? c.allegati > 0 : filtro === "consenso" ? consensoInAttesa(c) : true,
+    filtro === "nuove" ? !giaLetta(c) : filtro === "allegati" ? c.allegati > 0 : filtro === "consenso" ? consensoInAttesa(c) : true,
   );
 
   return (
@@ -1556,22 +1694,22 @@ export function PaginaBacheca({
         </p>
       )}
       {mostrate.map((c) => {
-        const colore = c.letta ? COLORE_LETTA : COLORE_DA_LEGGERE;
+        const colore = giaLetta(c) ? COLORE_LETTA : COLORE_DA_LEGGERE;
         const attesa = consensoInAttesa(c);
         return (
           <RigaApribile
             key={c.id}
             colore={colore}
-            evidenzia={!c.letta}
+            evidenzia={!giaLetta(c)}
             onApri={() => apriComunicazione(c.id)}
-            etichetta={`${c.titolo}, ${formatData(c.data)}${c.letta ? ", letta" : ", da leggere"}${attesa ? ", consenso da dare" : ""}`}
+            etichetta={`${c.titolo}, ${formatData(c.data)}${giaLetta(c) ? ", letta" : ", da leggere"}${attesa ? ", consenso da dare" : ""}`}
             anteprima={<BloccoData data={c.data} colore={colore} />}
           >
-            <span className={cn("block break-words", c.letta ? "font-semibold text-[var(--bv-mu)]" : "font-bold")}>{c.titolo}</span>
+            <span className={cn("block break-words", giaLetta(c) ? "font-semibold text-[var(--bv-mu)]" : "font-bold")}>{c.titolo}</span>
             <span className={cn(PICCOLO, "block truncate")}>
               {[c.categoria, c.allegati > 0 ? allegatiTesto(c.allegati) : undefined].filter(Boolean).join(" · ") || formatData(c.data)}
             </span>
-            {!c.letta && <span className="block text-[0.82rem] font-bold text-[var(--bv-red-tx)]">Da leggere</span>}
+            {!giaLetta(c) && <span className="block text-[0.82rem] font-bold text-[var(--bv-red-tx)]">Da leggere</span>}
             {attesa && <span className="block text-[0.82rem] font-bold text-[var(--bv-red-tx)]">Consenso da dare</span>}
           </RigaApribile>
         );
@@ -1590,6 +1728,11 @@ const TIPI_NOTA: Record<TipoNota, { titolo: string; plurale: string; colore: str
   disciplinare: { titolo: "Nota disciplinare", plurale: "Note disciplinari", colore: "#ef4444", descrizione: "Una sanzione disciplinare registrata sul registro." },
 };
 
+/** Dalla più grave alla meno grave */
+const ORDINE_NOTE: TipoNota[] = ["disciplinare", "richiamo", "annotazione"];
+
+type FiltroNote = "tutte" | TipoNota;
+
 function tipoNota(categoria: string | undefined): TipoNota {
   const c = (categoria ?? "").toLowerCase();
   if (/discipl|sanzion|sospension/.test(c)) return "disciplinare";
@@ -1597,78 +1740,133 @@ function tipoNota(categoria: string | undefined): TipoNota {
   return "annotazione";
 }
 
-export function PaginaNote({ dati }: { dati: RispostaRegistro }) {
+export type Nota = RispostaRegistro["note"][number];
+
+export function PaginaNote({
+  dati,
+  onSegnaLetta = (n) => segnaLettaNota(n.id),
+}: {
+  dati: RispostaRegistro;
+  /** Segna come letta una nota (di default `POST /api/note/letta?id=...`). Se lancia un errore, resta da leggere e l'errore viene mostrato nel dettaglio */
+  onSegnaLetta?: (nota: Nota) => string | void | Promise<string | void>;
+}) {
   const { aperto, apri, chiudi, contenuto } = useDettaglio();
-  const [tipoScelto, setTipoScelto] = useState<TipoNota | null>(null);
+  const [filtro, setFiltro] = useState<FiltroNote>("tutte");
+  const [lette, setLette] = useState<ReadonlySet<string>>(new Set());
+  const [occupato, setOccupato] = useState(false);
+  const [errore, setErrore] = useState<string | null>(null);
+  const [testi, setTesti] = useState<Record<string, string>>({});
 
   const note = dati.note;
   const corrente = aperto === null ? undefined : note.find((n) => String(n.id) === aperto);
+  const giaLetta = (n: Nota) => n.letta === true || lette.has(String(n.id));
+  async function segnaLetta(n: Nota) {
+    setOccupato(true);
+    setErrore(null);
+    try {
+      const testo = await onSegnaLetta(n);
+      if (testo) setTesti((prima) => ({ ...prima, [String(n.id)]: testo }));
+      setLette((prec) => new Set(prec).add(String(n.id)));
+    } catch (e) {
+      setErrore(e instanceof Error && e.message ? e.message : "Operazione non riuscita. Riprova.");
+    } finally {
+      setOccupato(false);
+    }
+  }
   const quante = (t: TipoNota) => note.filter((n) => tipoNota(n.categoria) === t).length;
+  // numeri accanto al titolo, come nelle Assenze: sempre tutti e tre i tipi, anche a zero
+  const riepilogoNote = ORDINE_NOTE.map((t) => {
+    const n = quante(t);
+    return `${n} ${(n === 1 ? TIPI_NOTA[t].titolo : TIPI_NOTA[t].plurale).toLowerCase()}`;
+  }).join(" · ");
 
   if (corrente) {
     const tipo = tipoNota(corrente.categoria);
-    const { titolo, colore, descrizione } = TIPI_NOTA[tipo];
+    const { titolo, colore } = TIPI_NOTA[tipo];
     return (
       <Pagina titolo={titolo} riepilogo={formatDataBreve(corrente.data)} indietro={chiudi} contenutoRef={contenuto} vuota={false}>
-        <TestataDettaglio data={corrente.data} colore={colore} titolo={titolo} sotto={formatDataEstesa(corrente.data)} />
-        <div
-          className="relative shrink-0 overflow-hidden rounded-[18px] border border-[var(--bv-line)] bg-[var(--bv-s1)] px-5 py-4 before:absolute before:top-3 before:bottom-3 before:left-0 before:w-1 before:rounded-r before:bg-[var(--c)]"
-          style={{ "--c": colore } as CSSProperties}
-        >
-          <p className="text-[0.78rem] font-semibold text-[var(--bv-mu)]">Testo</p>
-          <p className="mt-1.5 text-[0.98rem] leading-relaxed break-words whitespace-pre-wrap">{corrente.testo}</p>
-        </div>
-        <div className="grid shrink-0 grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-2.5">
-          <InfoTessera titolo="Segnalata da">
-            {corrente.autore ? (
-              <div className="flex items-center gap-2.5">
-                <span
-                  aria-hidden
-                  className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-[0.75rem] font-bold"
-                  style={{ backgroundColor: `color-mix(in srgb, ${colore} 18%, transparent)`, color: colore }}
-                >
-                  {inizialiDocente(corrente.autore)}
-                </span>
-                <span className="min-w-0 text-[0.9rem] font-semibold break-words">{nomeDocente(corrente.autore)}</span>
-              </div>
+        <TestataDettaglio
+          data={corrente.data}
+          colore={colore}
+          titolo={titolo}
+          sotto={
+            giaLetta(corrente) ? (
+              formatDataEstesa(corrente.data)
             ) : (
-              <p className={PICCOLO}>Non indicato</p>
-            )}
-          </InfoTessera>
-          <InfoTessera titolo="Tipo">
-            <p className="text-[0.95rem] font-semibold" style={{ color: colore }}>
-              {titolo}
-            </p>
-            <p className={PICCOLO}>{descrizione}</p>
-          </InfoTessera>
-        </div>
+              <>
+                <span className="font-bold text-[var(--bv-red-tx)]">Da leggere</span> · {formatDataEstesa(corrente.data)}
+              </>
+            )
+          }
+        />
+
+        <p className={PICCOLO}>
+          {[corrente.autore ? `Segnalata da ${nomeDocente(corrente.autore)}` : undefined, corrente.categoria || "Nessuna categoria indicata"]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+
+        {corrente.testo || testi[String(corrente.id)] ? (
+          <p className="shrink-0 text-[0.95rem] leading-relaxed break-words whitespace-pre-wrap">
+            {corrente.testo || testi[String(corrente.id)]}
+          </p>
+        ) : (
+          <p className="shrink-0 rounded-[16px] border border-dashed border-[var(--bv-line)] px-4 py-4 text-[0.88rem] text-[var(--bv-mu)]">
+            {giaLetta(corrente) ? "Questa nota non ha un testo." : "Il testo si vede dopo aver aperto la nota."}
+          </p>
+        )}
+
+        {errore && (
+          <p
+            role="alert"
+            className="shrink-0 rounded-[14px] border border-[color-mix(in_srgb,var(--bv-red)_50%,var(--bv-line))] bg-[var(--bv-s1)] px-4 py-3 text-[0.88rem] font-semibold text-[var(--bv-red-tx)]"
+          >
+            {errore}
+          </p>
+        )}
+
+        {!giaLetta(corrente) && (
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-[18px] border border-[color-mix(in_srgb,var(--bv-red)_50%,var(--bv-line))] bg-[var(--bv-s1)] p-4">
+            <div className="min-w-0">
+              <p className="text-[0.92rem] font-semibold">Nota da leggere</p>
+              <p className={PICCOLO}>Aprendola la segni come letta su ClasseViva e il docente lo vede.</p>
+            </div>
+            <button
+              type="button"
+              disabled={occupato}
+              onClick={() => segnaLetta(corrente)}
+              className="rounded-[12px] border border-transparent bg-[var(--bv-tx)] px-3.5 py-2 text-[0.85rem] font-semibold text-[var(--bv-bg)] transition-colors active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50"
+            >
+              {occupato ? "Apro…" : "Apri e segna come letta"}
+            </button>
+          </div>
+        )}
       </Pagina>
     );
   }
 
-  const ordine: TipoNota[] = ["disciplinare", "richiamo", "annotazione"];
-  const sezioni = ordine
-    .filter((t) => tipoScelto === null || tipoScelto === t)
+  const sezioni = ORDINE_NOTE
+    .filter((t) => filtro === "tutte" || filtro === t)
     .map((t) => ({ tipo: t, elenco: recenti(note.filter((n) => tipoNota(n.categoria) === t)) }))
     .filter((s) => s.elenco.length > 0);
 
   return (
     <Pagina
       titolo="Note"
-      riepilogo={note.length > 0 ? `${note.length} ${note.length === 1 ? "nota" : "note"}` : undefined}
+      riepilogo={note.length > 0 ? riepilogoNote : undefined}
       mancante={dati.mancanti.includes("note")}
       vuota={note.length === 0}
       contenutoRef={contenuto}
     >
-      <FiltroTessere
+      <FiltroBottoni
         etichetta="Filtra per tipo di nota"
-        scelto={tipoScelto}
-        onScegli={(c) => setTipoScelto(c as TipoNota | null)}
-        voci={ordine.map((t) => ({ chiave: t, titolo: TIPI_NOTA[t].plurale, valore: quante(t), colore: TIPI_NOTA[t].colore }))}
+        scelto={filtro}
+        onScegli={setFiltro}
+        voci={[{ chiave: "tutte", titolo: "Tutte" }, ...ORDINE_NOTE.map((t) => ({ chiave: t, titolo: TIPI_NOTA[t].plurale }))]}
       />
       {sezioni.length === 0 && (
         <p className="rounded-[14px] border border-[var(--bv-line)] bg-[var(--bv-s1)] px-3 py-4 text-center text-[0.9rem] font-semibold text-[var(--bv-mu)]">
-          Nessuna {TIPI_NOTA[tipoScelto ?? "annotazione"].titolo.toLowerCase()} da mostrare
+          Niente da mostrare per questo filtro
         </p>
       )}
       {sezioni.map(({ tipo, elenco }) => {
@@ -1682,14 +1880,20 @@ export function PaginaNote({ dati }: { dati: RispostaRegistro }) {
               <RigaApribile
                 key={n.id}
                 colore={colore}
-                onApri={() => apri(n.id)}
-                etichetta={`${TIPI_NOTA[tipo].titolo} del ${formatData(n.data)}`}
+                evidenzia={!giaLetta(n)}
+                onApri={() => {
+                  setErrore(null);
+                  apri(n.id);
+                }}
+                etichetta={`${TIPI_NOTA[tipo].titolo} del ${formatData(n.data)}${giaLetta(n) ? "" : ", da leggere"}`}
                 anteprima={<BloccoData data={n.data} colore={colore} />}
               >
-                <span className="line-clamp-2 block text-[0.9rem] font-semibold break-words">{n.testo}</span>
+                <span className="block truncate text-[0.9rem] font-semibold">{TIPI_NOTA[tipo].titolo}</span>
+                {n.testo && <span className={cn(PICCOLO, "block truncate")}>{n.testo}</span>}
                 <span className={cn(PICCOLO, "block truncate")}>
                   {[n.autore ? nomeDocente(n.autore) : undefined, formatData(n.data)].filter(Boolean).join(" · ")}
                 </span>
+                {!giaLetta(n) && <span className="block text-[0.82rem] font-bold text-[var(--bv-red-tx)]">Da leggere</span>}
               </RigaApribile>
             ))}
           </section>

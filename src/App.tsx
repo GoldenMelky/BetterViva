@@ -4,10 +4,10 @@ import {
   BookOpen01Icon,
   File01Icon,
   Home01Icon,
+  Logout01Icon,
   Megaphone01Icon,
-  Message01Icon,
-  Notification01Icon,
   RefreshIcon,
+  Settings01Icon,
   SlidersHorizontalIcon,
   UserCheck01Icon,
 } from "@hugeicons/core-free-icons";
@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/orario-collegato";
 import type { VistaSezione } from "@/components/ui/schedule-section";
 import { SetupWizard } from "@/components/ui/setup-wizard";
+import { PulsanteFeedback, PulsanteNovita } from "@/components/ui/pannelli-header";
 import { PaginaImpostazioni } from "@/components/ui/pagina-impostazioni";
 import {
   PaginaAssenze,
@@ -48,6 +49,11 @@ type VoceMenu =
 
 function formatTime(date: Date): string {
   return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+
+/** "ROSSI MARIO" -> "Rossi Mario" (anche con apostrofi e trattini) */
+function nomeProprio(testo: string): string {
+  return testo.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (_, sep: string, c: string) => sep + c.toUpperCase());
 }
 
 function getInitials(firstName?: string, lastName?: string): string {
@@ -79,7 +85,7 @@ export function App() {
   );
 
   const studentName =
-    `${dati?.studente.nome ?? ""} ${dati?.studente.cognome ?? ""}`.trim() || "Profilo studente";
+    nomeProprio(`${dati?.studente.nome ?? ""} ${dati?.studente.cognome ?? ""}`.trim()) || "Profilo studente";
   const studentInitials = getInitials(dati?.studente.nome, dati?.studente.cognome);
 
   // La schermata di login è disegnata solo per il tema scuro
@@ -282,26 +288,10 @@ export function App() {
           </button>
         </div>
 
-        {/* Destra: Vista + Messaggi + Notifiche + Profilo */}
+        {/* Destra: Vista + Feedback + Novità + Profilo */}
         <div className="flex items-center gap-2 md:gap-2.5">
-          <button
-            type="button"
-            aria-label="Messaggi"
-            title="Messaggi"
-            className="grid h-10 w-10 place-items-center rounded-[14px] border border-white/20 bg-black/20 text-white/90 backdrop-blur-md transition-all duration-200 hover:border-white/35 hover:bg-black/30 hover:text-white active:scale-[0.94] md:h-11 md:w-11"
-          >
-            <HugeiconsIcon icon={Message01Icon} className="h-5 w-5" />
-          </button>
-
-          <button
-            type="button"
-            aria-label="Notifiche, una nuova"
-            title="Notifiche"
-            className="relative grid h-10 w-10 place-items-center rounded-[14px] border border-white/20 bg-black/20 text-white/90 backdrop-blur-md transition-all duration-200 hover:border-white/35 hover:bg-black/30 hover:text-white active:scale-[0.94] md:h-11 md:w-11"
-          >
-            <HugeiconsIcon icon={Notification01Icon} className="h-5 w-5" />
-            <span className="absolute top-2.5 right-2.5 h-2 w-2 rounded-full bg-white shadow-[0_0_0_2px_#9e1912]" />
-          </button>
+          <PulsanteFeedback />
+          <PulsanteNovita />
 
           <div ref={menuProfiloRef} className="relative ml-0.5">
             <button
@@ -319,33 +309,45 @@ export function App() {
             {menuProfiloAperto && (
               <div
                 role="menu"
-                className="absolute top-full right-0 z-50 mt-2 min-w-[200px] rounded-[16px] border border-[var(--bv-line)] bg-[var(--bv-s1)] p-1.5 text-[var(--bv-tx)] shadow-xl backdrop-blur-xl"
+                className="absolute top-full right-0 z-50 mt-2 w-[min(17rem,calc(100vw-1.5rem))] overflow-hidden rounded-[18px] border border-[var(--bv-line)] bg-[var(--bv-s1)] text-left text-[var(--bv-tx)] shadow-xl backdrop-blur-xl"
               >
-                <p className="truncate px-3 py-2 text-[0.82rem] text-[var(--bv-mu)]">
-                  {studentName}
-                </p>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setMenuProfiloAperto(false);
-                    setVoceAttiva("impostazioni");
-                  }}
-                  className="w-full rounded-[10px] px-3 py-2 text-left text-[0.9rem] font-medium transition-colors hover:bg-[var(--bv-s2)] focus-visible:bg-[var(--bv-s2)] focus-visible:outline-none"
-                >
-                  Impostazioni
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => void handleLogout()}
-                  className="w-full rounded-[10px] px-3 py-2 text-left text-[0.9rem] font-medium transition-colors hover:bg-[var(--bv-s2)] focus-visible:bg-[var(--bv-s2)] focus-visible:outline-none"
-                >
-                  Esci
-                </button>
+                <div className="flex items-center gap-3 border-b border-[var(--bv-line)] px-4 py-3.5">
+                  <span
+                    aria-hidden="true"
+                    className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[var(--bv-red)] text-[0.95rem] font-bold text-white"
+                  >
+                    {studentInitials}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-[0.95rem] leading-tight font-semibold">{studentName}</p>
+                    <p className="text-[0.78rem] text-[var(--bv-mu)]">Studente</p>
+                  </div>
+                </div>
+                <div className="p-1.5">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuProfiloAperto(false);
+                      setVoceAttiva("impostazioni");
+                    }}
+                    className="flex w-full items-center gap-3 rounded-[12px] px-3 py-2.5 text-left text-[0.9rem] font-medium transition-colors hover:bg-[var(--bv-s2)] focus-visible:bg-[var(--bv-s2)] focus-visible:outline-none"
+                  >
+                    <HugeiconsIcon icon={Settings01Icon} className="h-[18px] w-[18px] text-[var(--bv-mu)]" />
+                    Impostazioni
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => void handleLogout()}
+                    className="flex w-full items-center gap-3 rounded-[12px] px-3 py-2.5 text-left text-[0.9rem] font-medium text-[var(--bv-red-tx)] transition-colors hover:bg-[var(--bv-s2)] focus-visible:bg-[var(--bv-s2)] focus-visible:outline-none"
+                  >
+                    <HugeiconsIcon icon={Logout01Icon} className="h-[18px] w-[18px]" />
+                    Esci
+                  </button>
+                </div>
               </div>
-            )}
-          </div>
+            )}          </div>
         </div>
       </header>
 

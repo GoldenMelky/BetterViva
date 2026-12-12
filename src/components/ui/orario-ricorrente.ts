@@ -73,6 +73,8 @@ const MATERIE_IGNORATE = /sostegno/i;
 const SOGLIA = 0.35;
 /** Ogni settimana più vecchia pesa un po' meno: l'orario può cambiare durante l'anno */
 const DECADIMENTO = 0.85;
+/** Per riempire un giorno passato servono slot più sicuri che per quelli futuri: sbagliare altera lo storico */
+const SOGLIA_PASSATO = 0.5;
 
 export function creaOrario(lezioni: LezioneStorica[], oggi = new Date()): OrarioSettimanale {
   const valide = lezioni.filter(
@@ -158,11 +160,54 @@ export interface LezioneDelGiorno {
   docente?: string;
   aula?: string;
   argomento?: string;
+  /** L'ora non è nel registro: viene dall'orario ripetuto */
+  stimata?: boolean;
+}
+
+/**
+ * Slot dell'orario che mancano in un giorno passato in cui il docente non ha registrato tutte le ore.
+ * Se quel giorno non c'è nessuna lezione registrata non si riempie nulla: potrebbe non esserci stata scuola
+ * (sciopero, gita, sospensione) senza che sia tra i giorni di chiusura.
+ */
+function slotMancanti(
+  data: Date,
+  orario: OrarioSettimanale,
+  oreRegistrate: ReadonlySet<number>,
+  giorniChiusura: ReadonlySet<string>,
+): SlotOrario[] {
+  if (oreRegistrate.size === 0 || isFestivo(data) || giorniChiusura.has(chiaveData(data))) return [];
+  return orario.slot.filter(
+    (s) => s.giorno === data.getDay() && s.affidabilita >= SOGLIA_PASSATO && !oreRegistrate.has(s.ora),
+  );
+}
+
+/** Storico delle lezioni con le ore mancanti dei giorni passati aggiunte dall'orario ripetuto (senza argomento) */
+export function completaStorico(
+  storico: LezioneStorica[],
+  orario: OrarioSettimanale,
+  giorniChiusura: ReadonlySet<string> = new Set(),
+  oggi = new Date(),
+): LezioneStorica[] {
+  const kOggi = chiaveData(oggi);
+  const oreDelGiorno = new Map<string, Set<number>>();
+  for (const l of storico) {
+    if (!oreDelGiorno.has(l.data)) oreDelGiorno.set(l.data, new Set());
+    oreDelGiorno.get(l.data)!.add(l.ora);
+  }
+  const aggiunte: LezioneStorica[] = [];
+  for (const [k, ore] of oreDelGiorno) {
+    if (k >= kOggi) continue;
+    for (const s of slotMancanti(daChiave(k), orario, ore, giorniChiusura)) {
+      aggiunte.push({ data: k, ora: s.ora, materia: s.materia, docente: s.docente, aula: s.aula });
+    }
+  }
+  return [...storico, ...aggiunte];
 }
 
 /**
  * Lezioni da mostrare per una data.
- * Passato: solo le lezioni registrate, con la loro descrizione.
+ * Passato: le lezioni registrate, più le ore dell'orario ripetuto che il docente non ha registrato
+ * (solo nei giorni con almeno una lezione registrata).
  * Oggi: orario ripetuto, sostituito dalle lezioni registrate dove presenti.
  * Futuro: orario ripetuto, esclusi festivi e giorni di chiusura.
  */
@@ -193,18 +238,21 @@ export function lezioniPerData(
   }
   const registrate = [...reali.values()];
 
-  const previste: LezioneDelGiorno[] =
-    k < kOggi || isFestivo(data) || giorniChiusura.has(k)
-      ? []
-      : orario.slot
-          .filter((s) => s.giorno === data.getDay() && !registrate.some((r) => r.ora === s.ora))
-          .map((s) => ({
-            id: `${k}-${s.ora}-${s.materia}`,
-            ora: s.ora,
-            materia: s.materia,
-            docente: s.docente,
-            aula: s.aula,
-          }));
+  const oreRegistrate = new Set(registrate.map((r) => r.ora));
+  const slotPrevisti: SlotOrario[] =
+    k < kOggi
+      ? slotMancanti(data, orario, oreRegistrate, giorniChiusura)
+      : isFestivo(data) || giorniChiusura.has(k)
+        ? []
+        : orario.slot.filter((s) => s.giorno === data.getDay() && !oreRegistrate.has(s.ora));
+  const previste: LezioneDelGiorno[] = slotPrevisti.map((s) => ({
+    id: `${k}-${s.ora}-${s.materia}`,
+    ora: s.ora,
+    materia: s.materia,
+    docente: s.docente,
+    aula: s.aula,
+    stimata: true,
+  }));
 
   return [...registrate, ...previste].sort((a, b) => a.ora - b.ora);
 }

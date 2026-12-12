@@ -33,11 +33,96 @@ export interface RispostaRegistro {
     numero?: number;
     periodo?: string;
   }>;
-  note: Array<{ id: string; data: string; testo: string; autore?: string; categoria?: string }>;
+  note: Array<{ id: string; data: string; testo: string; autore?: string; categoria?: string; letta?: boolean }>;
   assenze?: Array<{ id: string; data: string; tipo: string; ora?: number; giustificata: boolean; motivo?: string }>;
-  bacheca?: Array<{ id: string; data: string; titolo: string; categoria?: string; letta: boolean; allegati: number }>;
+  bacheca?: Array<{
+    id: string;
+    data: string;
+    titolo: string;
+    categoria?: string;
+    /** Testo completo della comunicazione, se il server lo fornisce */
+    testo?: string;
+    letta: boolean;
+    allegati: number;
+    /** Elenco dei file allegati, se il server lo fornisce */
+    elencoAllegati?: AllegatoBacheca[];
+    /** `richiesto`: la comunicazione chiede una risposta; `stato`: risposta già data */
+    consenso?: { richiesto: boolean; stato?: StatoConsenso | null };
+  }>;
   giorniChiusura: string[];
   mancanti: string[];
+}
+
+export type AllegatoBacheca = { id: string; nome: string; dimensione?: string };
+export type StatoConsenso = "accettato" | "rifiutato";
+
+/** Messaggio d'errore leggibile dalla risposta del server */
+async function erroreDa(res: Response, predefinito: string): Promise<Error> {
+  const corpo = (await res.json().catch(() => ({}))) as { error?: string };
+  return new Error(corpo.error ?? `${predefinito} (${res.status})`);
+}
+
+/** Nome del file indicato dal server (Content-Disposition), se c'è */
+function nomeFileDa(res: Response): string | undefined {
+  const intestazione = res.headers.get("Content-Disposition") ?? "";
+  const esteso = /filename\*=UTF-8''([^;]+)/i.exec(intestazione)?.[1];
+  if (esteso) {
+    try {
+      return decodeURIComponent(esteso);
+    } catch {
+      // nome non codificato correttamente: provo l'altra forma
+    }
+  }
+  return /filename="?([^";]+)"?/i.exec(intestazione)?.[1];
+}
+
+/** Segna come letta una comunicazione della bacheca su ClasseViva */
+export async function segnaLettaBacheca(comunicazioneId: string): Promise<void> {
+  const res = await fetch(`/api/bacheca/${encodeURIComponent(comunicazioneId)}/letta`, { method: "POST" });
+  if (res.status === 401) throw new Error("Sessione scaduta: accedi di nuovo.");
+  if (!res.ok) throw await erroreDa(res, "Operazione non riuscita");
+}
+
+/** Segna come letta una nota su ClasseViva (`POST /api/note/letta?id=...`) */
+export async function segnaLettaNota(notaId: string): Promise<string> {
+  const res = await fetch(`/api/note/letta?id=${encodeURIComponent(notaId)}`, { method: "POST" });
+  if (res.status === 401) throw new Error("Sessione scaduta: accedi di nuovo.");
+  if (!res.ok) throw await erroreDa(res, "Operazione non riuscita");
+  const corpo = (await res.json().catch(() => ({}))) as { testo?: string };
+  return corpo.testo ?? "";
+}
+
+/** Scarica un allegato della bacheca e lo salva sul dispositivo */
+export async function scaricaAllegatoBacheca(comunicazioneId: string, allegato: AllegatoBacheca): Promise<void> {
+  const res = await fetch(
+    `/api/bacheca/${encodeURIComponent(comunicazioneId)}/allegati/${encodeURIComponent(allegato.id)}`,
+    { cache: "no-store" },
+  );
+  if (res.status === 401) throw new Error("Sessione scaduta: accedi di nuovo.");
+  if (!res.ok) throw await erroreDa(res, "Download non riuscito");
+  const url = URL.createObjectURL(await res.blob());
+  try {
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = nomeFileDa(res) ?? allegato.nome;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } finally {
+    // lascio un attimo al browser per avviare il download prima di liberare il file
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  }
+}
+
+/** Invia a ClasseViva la risposta di consenso a una comunicazione */
+export async function inviaConsensoBacheca(comunicazioneId: string, scelta: StatoConsenso): Promise<void> {
+  const res = await fetch(`/api/bacheca/${encodeURIComponent(comunicazioneId)}/consenso`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ scelta }),
+  });
+  if (res.status === 401) throw new Error("Sessione scaduta: accedi di nuovo.");
+  if (!res.ok) throw await erroreDa(res, "Invio non riuscito");
 }
 
 export type StatoAccesso = "checking" | "loggedOut" | "loggedIn";
