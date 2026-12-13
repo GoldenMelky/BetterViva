@@ -268,7 +268,7 @@ export async function fetchDashboardData(
         return {
           data: dateStr,
           materia: inferMateria(ev.subjectDesc, notes),
-          tipo: isInterrogazione ? "Interrogazione" : "Verifica",
+          tipo: isInterrogazione ? ("Interrogazione" as const) : ("Verifica" as const),
           argomento: notes,
         };
       })
@@ -543,12 +543,12 @@ export async function fetchRegistro(session: SessioneClasseViva): Promise<Regist
 /* ---------- comunicazioni di bacheca: lettura, allegati, consenso ---------- */
 
 export class ComunicazioneError extends Error {
-  constructor(
-    message: string,
-    readonly status: 400 | 404 | 502 = 502,
-  ) {
+  readonly status: 400 | 404 | 502;
+
+  constructor(message: string, status: 400 | 404 | 502 = 502) {
     super(message);
     this.name = "ComunicazioneError";
+    this.status = status;
   }
 }
 

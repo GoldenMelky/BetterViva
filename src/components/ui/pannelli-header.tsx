@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Cancel01Icon, Message01Icon, Notification01Icon } from "@hugeicons/core-free-icons";
 import { NOVITA, novitaRimosse, novitaViste, rimuoviNovita, segnaNovitaViste } from "@/components/ui/novita";
+import { AnimatePresence, motion } from "motion/react";
+import { comparsa } from "@/components/ui/animazioni";
 import { cn } from "@/lib/utils";
 
 const BOTTONE =
@@ -42,7 +44,7 @@ function ConPannello({
   }, [aperto, setAperto]);
 
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className="sm:relative">
       <button
         type="button"
         aria-label={etichetta}
@@ -55,15 +57,18 @@ function ConPannello({
         <HugeiconsIcon icon={icona} className="h-5 w-5" />
         {pallino && <span className="absolute top-2.5 right-2.5 h-2 w-2 rounded-full bg-white shadow-[0_0_0_2px_#9e1912]" />}
       </button>
+      <AnimatePresence>
       {aperto && (
-        <div
+        <motion.div
+          {...comparsa}
           role="dialog"
           aria-label={etichetta}
-          className="absolute top-full right-0 z-50 mt-2 w-[min(22rem,calc(100vw-1.5rem))] text-left rounded-[16px] border border-[var(--bv-line)] bg-[var(--bv-s1)] p-4 text-[var(--bv-tx)] shadow-xl backdrop-blur-xl"
+          className="absolute inset-x-3 top-full z-50 mt-2 rounded-[16px] text-left sm:inset-x-auto sm:right-0 sm:w-[22rem] border border-[var(--bv-line)] bg-[var(--bv-s1)] p-4 text-[var(--bv-tx)] shadow-xl backdrop-blur-xl"
         >
           {children}
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -192,8 +197,12 @@ export function PulsanteNovita() {
         <p className="mt-2 text-[0.85rem] text-[var(--bv-mu)]">Nessuna novità per ora.</p>
       ) : (
         <ul className="mt-3 max-h-[60vh] space-y-2.5 overflow-y-auto">
+          <AnimatePresence initial={false} mode="popLayout">
           {elenco.map((n) => (
-            <li
+            <motion.li
+              layout
+              exit={{ opacity: 0, x: 12 }}
+              transition={{ duration: 0.2, ease: [0.2, 0.7, 0.2, 1] }}
               key={n.id}
               className="flex items-start justify-between gap-2 rounded-[14px] border border-[var(--bv-line)] bg-[var(--bv-s2)] p-3 text-left"
             >
@@ -214,8 +223,9 @@ export function PulsanteNovita() {
               >
                 <HugeiconsIcon icon={Cancel01Icon} className="h-4 w-4" />
               </button>
-            </li>
+            </motion.li>
           ))}
+          </AnimatePresence>
         </ul>
       )}
     </ConPannello>

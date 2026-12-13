@@ -6,6 +6,7 @@ import {
   Home01Icon,
   Logout01Icon,
   Megaphone01Icon,
+  Notebook01Icon,
   RefreshIcon,
   Settings01Icon,
   SlidersHorizontalIcon,
@@ -36,6 +37,8 @@ import {
   PaginaNote,
   PaginaVoti,
 } from "@/components/ui/pagine";
+import { AnimatePresence, motion } from "motion/react";
+import { comparsa } from "@/components/ui/animazioni";
 import { cn } from "@/lib/utils";
 
 type VoceMenu =
@@ -183,7 +186,7 @@ export function App() {
   }> = [
     { id: "home", label: "Home", icon: Home01Icon },
     { id: "voti", label: "Voti", icon: BookOpen01Icon },
-    { id: "materie", label: "Materie", icon: BookOpen01Icon },
+    { id: "materie", label: "Materie", icon: Notebook01Icon },
     { id: "assenze", label: "Assenze", icon: UserCheck01Icon },
     { id: "bacheca", label: "Bacheca", icon: Megaphone01Icon },
     { id: "note", label: "Note", icon: File01Icon },
@@ -232,7 +235,7 @@ export function App() {
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-[var(--bv-bg)] text-[var(--bv-tx)]">
       {/* Barra superiore */}
-      <header className="z-30 flex h-[72px] w-full shrink-0 items-center justify-between gap-4 border-b border-white/15 bg-[radial-gradient(115%_160%_at_0%_0%,#ff5547_0%,#cf2920_48%,#86130d_100%)] px-4 backdrop-blur-xl backdrop-saturate-150 md:rounded-b-[26px] md:px-7">
+      <header className="relative z-30 flex h-[calc(72px+env(safe-area-inset-top))] w-full shrink-0 items-center justify-between gap-3 border-b border-white/15 bg-[radial-gradient(115%_160%_at_0%_0%,#ff5547_0%,#cf2920_48%,#86130d_100%)] px-4 backdrop-blur-xl backdrop-saturate-150 pt-[env(safe-area-inset-top)] md:gap-4 md:rounded-b-[26px] md:px-7">
         {/* Sinistra: Logo cliccabile per aggiornare + rotellina */}
         <div className="flex items-center gap-3.5 md:gap-4">
           <button
@@ -251,7 +254,7 @@ export function App() {
               </span>
             </div>
             <span
-              className="text-[1.45rem] leading-none font-bold tracking-[-0.035em] text-white transition-opacity duration-200 group-hover:opacity-95 md:text-[1.55rem]"
+              className="hidden text-[1.45rem] leading-none font-bold tracking-[-0.035em] text-white transition-opacity duration-200 group-hover:opacity-95 min-[440px]:inline md:text-[1.55rem]"
               style={{ fontFamily: "var(--font-display)" }}
             >
               BetterViva
@@ -306,8 +309,10 @@ export function App() {
               {studentInitials}
             </button>
 
+            <AnimatePresence>
             {menuProfiloAperto && (
-              <div
+              <motion.div
+                {...comparsa}
                 role="menu"
                 className="absolute top-full right-0 z-50 mt-2 w-[min(17rem,calc(100vw-1.5rem))] overflow-hidden rounded-[18px] border border-[var(--bv-line)] bg-[var(--bv-s1)] text-left text-[var(--bv-tx)] shadow-xl backdrop-blur-xl"
               >
@@ -331,7 +336,7 @@ export function App() {
                       setMenuProfiloAperto(false);
                       setVoceAttiva("impostazioni");
                     }}
-                    className="flex w-full items-center gap-3 rounded-[12px] px-3 py-2.5 text-left text-[0.9rem] font-medium transition-colors hover:bg-[var(--bv-s2)] focus-visible:bg-[var(--bv-s2)] focus-visible:outline-none"
+                    className="flex w-full items-center gap-3 rounded-[12px] px-3 py-3 text-left text-[0.9rem] font-medium transition-colors hover:bg-[var(--bv-s2)] focus-visible:bg-[var(--bv-s2)] focus-visible:outline-none"
                   >
                     <HugeiconsIcon icon={Settings01Icon} className="h-[18px] w-[18px] text-[var(--bv-mu)]" />
                     Impostazioni
@@ -346,13 +351,14 @@ export function App() {
                     Esci
                   </button>
                 </div>
-              </div>
-            )}          </div>
+              </motion.div>
+            )}
+            </AnimatePresence>          </div>
         </div>
       </header>
 
       {/* Shell principale con GlassSidebar */}
-      <div className="flex min-h-0 w-full max-w-none flex-1 gap-6 overflow-hidden p-4 pb-24 md:p-6 md:pb-6">
+      <div className="flex min-h-0 w-full max-w-none flex-1 gap-6 overflow-hidden p-3 pb-[calc(5.25rem+env(safe-area-inset-bottom))] sm:p-4 sm:pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:p-6 md:pb-6">
         {/* Sidebar desktop: occupa solo lo spazio necessario in altezza */}
         <div className="hidden md:block md:shrink-0 md:self-start">
           <GlassSidebar
@@ -385,7 +391,7 @@ export function App() {
         </div>
 
         {/* Barra inferiore mobile con GlassSidebar compatta */}
-        <div className="fixed right-2.5 bottom-2.5 left-2.5 z-30 md:hidden">
+        <div className="fixed right-2.5 bottom-[calc(0.625rem+env(safe-area-inset-bottom))] left-2.5 z-30 md:hidden">
           <GlassSidebar
             collapsed
             className="h-14 w-full flex-row items-center overflow-hidden rounded-[22px] border border-[var(--bv-line)] px-1.5 py-1"

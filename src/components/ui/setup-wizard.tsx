@@ -26,6 +26,8 @@ export function SetupWizard({ caricaLezioni, onComplete, iniziali }: SetupWizard
   const [orario, setOrario] = useState<OrarioSettimanale | null>(null);
   const [materie, setMaterie] = useState<string[]>([]);
   const [errore, setErrore] = useState<string | null>(null);
+  /** Telefono: il giorno mostrato nell'elenco delle ore (1 = lunedì) */
+  const [giornoMobile, setGiornoMobile] = useState(1);
 
   function scegliTema(t: Tema) {
     setTema(t);
@@ -67,10 +69,10 @@ export function SetupWizard({ caricaLezioni, onComplete, iniziali }: SetupWizard
   const nOre = Math.max(1, ...(orario?.slot.map((s) => s.ora) ?? []));
 
   return (
-    <div className="grid min-h-dvh place-items-center bg-[var(--bv-bg)] px-4 py-10 text-[var(--bv-tx)]">
+    <div className="grid min-h-dvh grid-cols-[minmax(0,1fr)] place-items-center overflow-x-hidden bg-[var(--bv-bg)] px-3 py-5 text-[var(--bv-tx)] md:px-4 md:py-10">
       <div
         className={cn(
-          "w-full rounded-[26px] border border-[var(--bv-line)] bg-[var(--bv-s1)] p-6 md:p-8",
+          "w-full min-w-0 rounded-[22px] border border-[var(--bv-line)] bg-[var(--bv-s1)] p-4 md:rounded-[26px] md:p-8",
           passo === "orario" ? "max-w-[900px]" : "max-w-[460px]",
         )}
       >
@@ -148,8 +150,62 @@ export function SetupWizard({ caricaLezioni, onComplete, iniziali }: SetupWizard
               Ricavato da {orario.lezioniAnalizzate} ore di lezione. Si ripete ogni settimana: correggi
               le caselle sbagliate. Quelle tratteggiate sono meno sicure.
             </p>
-            <div className="my-5 overflow-x-auto">
-              <table className="w-full min-w-[620px] table-fixed border-separate border-spacing-1">
+            {/* telefono: un giorno alla volta, con le ore in elenco */}
+            <div className="my-4 md:hidden">
+              <div role="tablist" aria-label="Giorno" className="grid gap-1" style={{ gridTemplateColumns: `repeat(${nGiorni}, minmax(0, 1fr))` }}>
+                {GIORNI.slice(0, nGiorni).map((g, i) => {
+                  const attivo = giornoMobile === i + 1;
+                  const dubbi = orario.slot.some((x) => x.giorno === i + 1 && x.affidabilita < 0.6);
+                  return (
+                    <button
+                      key={g}
+                      type="button"
+                      role="tab"
+                      aria-selected={attivo}
+                      onClick={() => setGiornoMobile(i + 1)}
+                      className={cn(
+                        "relative h-10 rounded-[10px] border text-[0.82rem] font-semibold transition-colors",
+                        attivo
+                          ? "border-transparent bg-[var(--bv-tx)] text-[var(--bv-bg)]"
+                          : "border-[var(--bv-line)] bg-[var(--bv-s2)] text-[var(--bv-mu)]",
+                      )}
+                    >
+                      {g}
+                      {dubbi && !attivo && (
+                        <span aria-hidden="true" className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-[var(--bv-red)]" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+              <ul className="mt-3 space-y-2">
+                {Array.from({ length: nOre }, (_, i) => i + 1).map((ora) => {
+                  const s = orario.slot.find((x) => x.giorno === giornoMobile && x.ora === ora);
+                  return (
+                    <li key={ora} className="flex items-center gap-2.5">
+                      <span className="w-7 shrink-0 text-center text-[0.82rem] font-semibold text-[var(--bv-mu)]">{ora}°</span>
+                      <select
+                        aria-label={`${GIORNI[giornoMobile - 1]}, ${ora}ª ora`}
+                        value={s?.materia ?? ""}
+                        onChange={(e) => cambiaSlot(giornoMobile, ora, e.target.value)}
+                        className={cn(
+                          "h-11 w-0 min-w-0 flex-1 truncate rounded-[12px] border border-[var(--bv-line)] bg-[var(--bv-bg)] px-3",
+                          s && s.affidabilita < 0.6 && "border-dashed border-[var(--bv-red)]",
+                        )}
+                      >
+                        <option value="">Nessuna lezione</option>
+                        {materie.map((m) => (
+                          <option key={m} value={m}>{m}</option>
+                        ))}
+                      </select>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+
+            {/* desktop: tabella settimanale */}
+            <div className="my-5 hidden overflow-x-auto md:block">              <table className="w-full min-w-[620px] table-fixed border-separate border-spacing-1">
                 <thead>
                   <tr>
                     <th className="w-9" />
@@ -189,12 +245,18 @@ export function SetupWizard({ caricaLezioni, onComplete, iniziali }: SetupWizard
               </table>
             </div>
             <h2 className="mb-2 text-[1rem] font-semibold">Colori delle materie</h2>
-            <div className="mb-5 max-h-[320px] overflow-y-auto">
+            <p className="mb-2 text-[0.82rem] text-[var(--bv-mu)] md:hidden">Tocca una materia per cambiarne il colore.</p>
+            <div className="mb-5 md:hidden">
+              <SceltaColori compatto materie={materie} colori={colori} onChange={setColori} />
+            </div>
+            <div className="mb-5 hidden max-h-[320px] overflow-y-auto md:block">
               <SceltaColori materie={materie} colori={colori} onChange={setColori} />
             </div>
-            <button type="button" onClick={() => onComplete({ tema, orario, colori })} className={BOTTONE}>
-              Salva e inizia
-            </button>
+            <div className="sticky bottom-0 -mx-4 -mb-4 bg-[var(--bv-s1)] px-4 pt-2 pb-[calc(1rem+env(safe-area-inset-bottom))] md:static md:m-0 md:bg-transparent md:p-0">
+              <button type="button" onClick={() => onComplete({ tema, orario, colori })} className={BOTTONE}>
+                Salva e inizia
+              </button>
+            </div>
           </>
         )}
       </div>

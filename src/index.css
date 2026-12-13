@@ -155,7 +155,22 @@
   box-sizing: border-box;
 }
 
+/* Telefono: niente zoom automatico di iOS sui campi di testo, niente alone al tocco */
+@media (max-width: 767px) {
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+
 body {
+  overscroll-behavior-y: none;
   background-color: var(--bv-bg);
   color: var(--bv-tx);
   font-family: var(--font-sans);

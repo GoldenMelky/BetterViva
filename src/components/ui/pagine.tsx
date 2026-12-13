@@ -10,6 +10,8 @@ import {
 } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowLeft01Icon, ArrowRight01Icon } from "@hugeicons/core-free-icons";
+import { motion } from "motion/react";
+import { entrata, NumeroAnimato } from "@/components/ui/animazioni";
 import { cn } from "@/lib/utils";
 import { coloreMateria, type ColoriMaterie } from "./colori-materie";
 import {
@@ -145,7 +147,13 @@ function Pagina({
           {riepilogo && <div className="text-[0.9rem] leading-tight text-[var(--bv-mu)]">{riepilogo}</div>}
         </div>
       </div>
-      <div ref={contenutoRef} className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-4 md:px-5">
+      <motion.div
+        ref={contenutoRef}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.18 }}
+        className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-4 md:px-5"
+      >
         {vuota ? (
           <p className="rounded-[16px] border border-dashed border-[var(--bv-line)] px-6 py-8 text-center text-[0.9rem] text-[var(--bv-mu)]">
             {mancante ? "ClasseViva non ha restituito questi dati. Prova ad aggiornare." : "Non c'è ancora niente da mostrare."}
@@ -153,25 +161,12 @@ function Pagina({
         ) : (
           children
         )}
-      </div>
+      </motion.div>
     </section>
   );
 }
 
-function Card({ colore, evidenzia, children }: { colore?: string; evidenzia?: boolean; children: ReactNode }) {
-  return (
-    <article
-      style={colore ? ({ "--c": colore } as CSSProperties) : undefined}
-      className={cn(
-        "relative shrink-0 overflow-hidden rounded-[16px] border border-[var(--bv-line)] bg-[var(--bv-s1)] px-4 py-3",
-        colore && "before:absolute before:top-2.5 before:bottom-2.5 before:left-0 before:w-1 before:rounded-r before:bg-[var(--c)]",
-        evidenzia && "border-[color-mix(in_srgb,var(--bv-red)_50%,var(--bv-line))]",
-      )}
-    >
-      {children}
-    </article>
-  );
-}
+
 
 const PICCOLO = "text-[0.82rem] text-[var(--bv-mu)]";
 
@@ -189,8 +184,8 @@ function Pastiglia({ valore, testo, piccola }: { valore: number | undefined; tes
   return (
     <div
       className={cn(
-        "grid shrink-0 place-items-center rounded-[14px] px-2 font-bold",
-        piccola ? "h-10 min-w-10 text-[0.95rem]" : "h-12 min-w-12 text-[1.15rem]",
+        "grid shrink-0 place-items-center rounded-[11px] px-2 font-bold md:rounded-[14px]",
+        piccola ? "h-8 min-w-9 text-[0.88rem] md:h-10 md:min-w-10 md:text-[0.95rem]" : "h-10 min-w-11 text-[1.05rem] md:h-12 md:min-w-12 md:text-[1.15rem]",
       )}
       style={{
         backgroundColor: `color-mix(in srgb, ${colore} 16%, transparent)`,
@@ -204,15 +199,26 @@ function Pastiglia({ valore, testo, piccola }: { valore: number | undefined; tes
 }
 
 /** Cerchio che si riempie in proporzione alla media (scala 0-10), con la media al centro */
-function Cerchio({ valore, testo, dimensione = 48 }: { valore: number | undefined; testo: string; dimensione?: number }) {
+function Cerchio({
+  valore,
+  testo,
+  dimensione = 48,
+  dimensioneMd,
+}: {
+  valore: number | undefined;
+  testo: string;
+  dimensione?: number;
+  /** Dimensione da `md` in su (se diversa) */
+  dimensioneMd?: number;
+}) {
   const colore = coloreVoto(valore);
   const r = 16;
   const lunghezza = 2 * Math.PI * r;
   const riempimento = valore === undefined ? 0 : Math.min(1, Math.max(0, valore / 10));
   return (
     <div
-      className="relative shrink-0"
-      style={{ width: dimensione, height: dimensione }}
+      className="relative h-[var(--d)] w-[var(--d)] shrink-0 md:h-[var(--dm)] md:w-[var(--dm)]"
+      style={{ "--d": `${dimensione}px`, "--dm": `${dimensioneMd ?? dimensione}px` } as CSSProperties}
       role="img"
       aria-label={valore === undefined ? "Nessuna media" : `Media ${testo} su 10`}
     >
@@ -246,13 +252,13 @@ function Cerchio({ valore, testo, dimensione = 48 }: { valore: number | undefine
 function MediePerPeriodo({ voti, numeroPeriodi, tipoPeriodo }: { voti: Voto[]; numeroPeriodi?: number; tipoPeriodo?: string }) {
   const sezioni = periodiCompleti(voti, numeroPeriodi, tipoPeriodo);
   return (
-    <div className="grid shrink-0 grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-2.5">
+    <div className="grid shrink-0 grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-2 md:grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] md:gap-2.5">
       {sezioni.map(({ titolo, voti: vs }) => (
         <div
           key={titolo}
-          className="flex items-center gap-3 rounded-[16px] border border-[var(--bv-line)] bg-[var(--bv-s1)] p-3"
+          className="flex items-center gap-2.5 rounded-[14px] border border-[var(--bv-line)] bg-[var(--bv-s1)] px-2.5 py-2 md:gap-3 md:rounded-[16px] md:p-3"
         >
-          <Cerchio valore={media(vs)} testo={formatMedia(media(vs))} />
+          <Cerchio valore={media(vs)} testo={formatMedia(media(vs))} dimensione={40} dimensioneMd={48} />
           <div className="min-w-0">
             <p className="truncate text-[0.88rem] font-semibold">{titolo}</p>
             <p className={PICCOLO}>{vs.length === 0 ? "Nessun voto" : conta(vs.length)}</p>
@@ -373,7 +379,8 @@ function Andamento({ voti, colore, altezza = 44 }: { voti: Voto[]; colore: strin
   );
 }
 
-function TesseraMedia({ titolo, voti, onApri }: { titolo: string; voti: Voto[]; onApri?: () => void }) {
+/** Tessera grande della media (desktop) */
+function TesseraMediaGrande({ titolo, voti, onApri }: { titolo: string; voti: Voto[]; onApri?: () => void }) {
   const m = media(voti);
   const colore = coloreVoto(m);
   const classi = "flex flex-col rounded-[20px] border border-[var(--bv-line)] p-4 text-left";
@@ -391,7 +398,7 @@ function TesseraMedia({ titolo, voti, onApri }: { titolo: string; voti: Voto[]; 
             className="mt-2 text-[2.4rem] leading-none font-bold"
             style={{ fontFamily: "var(--font-display)", color: colore }}
           >
-            {formatMedia(m)}
+            <NumeroAnimato valore={m} formatta={formatMedia} />
           </p>
           <p className={cn(PICCOLO, "mt-1")}>{conta(voti.length)}</p>
           <div className="mt-auto pt-3">
@@ -420,8 +427,60 @@ function TesseraMedia({ titolo, voti, onApri }: { titolo: string; voti: Voto[]; 
     </button>
   );
 }
+/** Telefono: media generale su una riga intera, con cerchio, titolo e numero di voti */
+function RigaMediaGenerale({ voti, onApri }: { voti: Voto[]; onApri?: () => void }) {
+  const m = media(voti);
+  const classi =
+    "flex w-full items-center gap-3 rounded-[14px] border border-[var(--bv-line)] bg-[var(--bv-s1)] px-3 py-2 text-left";
+  const corpo = (
+    <>
+      <Cerchio valore={m} testo={formatMedia(m)} dimensione={46} />
+      <span className="min-w-0 flex-1">
+        <span className="block text-[0.9rem] leading-tight font-semibold">Media generale</span>
+        <span className="block text-[0.75rem] leading-tight text-[var(--bv-mu)]">
+          {voti.length === 0 ? "Nessun voto" : m === undefined ? "Non fa media" : conta(voti.length)}
+        </span>
+      </span>
+      {onApri && <HugeiconsIcon icon={ArrowRight01Icon} className="h-4 w-4 shrink-0 text-[var(--bv-mu)]" />}
+    </>
+  );
+  if (!onApri) return <div className={classi}>{corpo}</div>;
+  return (
+    <button
+      type="button"
+      onClick={onApri}
+      aria-label="Media generale. Apri il dettaglio"
+      className={cn(classi, "transition-colors hover:bg-[var(--bv-s2)] active:scale-[0.99]")}
+    >
+      {corpo}
+    </button>
+  );
+}
 
-/** Media generale e media di ogni periodo della scuola, anche quelli senza ancora voti. Ogni tessera con voti si apre */
+/** Telefono: tessera di un periodo, come quelle delle materie (cerchio con il nome sotto) */
+function TesseraPeriodo({ titolo, voti, onApri }: { titolo: string; voti: Voto[]; onApri?: () => void }) {
+  const m = media(voti);
+  const classi =
+    "flex min-w-0 flex-col items-center gap-1.5 rounded-[14px] border border-[var(--bv-line)] bg-[var(--bv-s1)] px-1.5 py-2.5 text-center";
+  const corpo = (
+    <>
+      <Cerchio valore={m} testo={formatMedia(m)} dimensione={46} />
+      <span className="line-clamp-2 w-full text-[0.72rem] leading-tight font-semibold break-words">{titolo}</span>
+    </>
+  );
+  if (!onApri) return <div className={classi}>{corpo}</div>;
+  return (
+    <button
+      type="button"
+      onClick={onApri}
+      aria-label={`${titolo}, media ${formatMedia(m)}, ${conta(voti.length)}. Apri il dettaglio`}
+      className={cn(classi, "transition-colors hover:bg-[var(--bv-s2)] active:scale-[0.97]")}
+    >
+      {corpo}
+    </button>
+  );
+}
+/** Media generale e media di ogni periodo, in una sola fascia compatta. Ogni tessera con voti si apre */
 function RiepilogoMedie({
   voti,
   numeroPeriodi,
@@ -435,27 +494,38 @@ function RiepilogoMedie({
   onApri?: (periodo: string | null) => void;
 }) {
   const sezioni: Array<{ titolo: string; voti: Voto[]; chiave: string | null }> = [
-    { titolo: "Media generale", voti, chiave: null },
+    { titolo: "Generale", voti, chiave: null },
     ...periodiCompleti(voti, numeroPeriodi, tipoPeriodo).map((p) => ({
-      titolo: `Media ${p.titolo.toLowerCase()}`,
+      titolo: p.titolo,
       voti: p.voti,
       chiave: p.chiave,
     })),
   ];
+  const apri = (s: { voti: Voto[]; chiave: string | null }) => (onApri && s.voti.length > 0 ? () => onApri(s.chiave) : undefined);
   return (
-    <div className="grid shrink-0 grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-2.5">
-      {sezioni.map((s) => (
-        <TesseraMedia
-          key={s.titolo}
-          titolo={s.titolo}
-          voti={s.voti}
-          onApri={onApri && s.voti.length > 0 ? () => onApri(s.chiave) : undefined}
-        />
-      ))}
-    </div>
+    <>
+      <div role="group" aria-label="Medie" className="flex shrink-0 flex-col gap-2 md:hidden">
+        <RigaMediaGenerale voti={voti} onApri={apri(sezioni[0])} />
+        {sezioni.length > 1 && (
+          <div className="grid grid-cols-2 gap-2">
+            {sezioni.slice(1).map((s) => (
+              <TesseraPeriodo key={s.titolo} titolo={s.titolo} voti={s.voti} onApri={apri(s)} />
+            ))}
+          </div>
+        )}
+      </div>      <div className="hidden shrink-0 grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-2.5 md:grid">
+        {sezioni.map((s) => (
+          <TesseraMediaGrande
+            key={s.titolo}
+            titolo={s.titolo === "Generale" ? "Media generale" : `Media ${s.titolo.toLowerCase()}`}
+            voti={s.voti}
+            onApri={apri(s)}
+          />
+        ))}
+      </div>
+    </>
   );
 }
-
 const GENERALE = "__generale__";
 const PERIODO_VUOTO = "__periodo-vuoto-";
 
@@ -538,11 +608,11 @@ export function PaginaVoti({
             Non sono presenti voti in questo periodo
           </p>
         )}
-        <ul className="space-y-2">
+        <ul className="space-y-1.5 md:space-y-2">
           {recenti(votiMostrati).map((v) => (
             <li
               key={v.id}
-              className="flex items-start gap-3 rounded-[14px] border border-[var(--bv-line)] bg-[var(--bv-s1)] px-3 py-2.5"
+              className="flex items-center gap-2.5 rounded-[12px] border border-[var(--bv-line)] bg-[var(--bv-s1)] px-2.5 py-1.5 md:items-start md:gap-3 md:rounded-[14px] md:px-3 md:py-2.5"
             >
               <Pastiglia valore={v.numero} testo={v.valore} piccola />
               <div className="min-w-0 flex-1">
@@ -574,10 +644,29 @@ export function PaginaVoti({
         tipoPeriodo={tipoPeriodo}
         onApri={(periodo) => apri(GENERALE, periodo)}
       />
-      <p className="mt-1 text-[0.85rem] font-semibold text-[var(--bv-mu)]">Materie</p>
+      <p className="text-[0.8rem] font-semibold text-[var(--bv-mu)] md:mt-1 md:text-[0.85rem]">Materie</p>
 
-      {/* una card per materia: un tocco apre la sua pagina */}
-      <div className="grid items-start gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+      {/* un cerchio con la media per materia: un tocco apre la sua pagina */}
+      <div className="grid grid-cols-2 gap-2 md:hidden">
+        {materie.map(([materia, voti], i) => {
+          const m = media(voti);
+          return (
+            <motion.button
+              {...entrata(i)}
+              key={materia}
+              type="button"
+              onClick={() => apri(materia)}
+              aria-label={`${nome(materia)}, media ${formatMedia(m)}, ${conta(voti.length)}. Apri il dettaglio`}
+              className="flex min-w-0 flex-col items-center gap-1.5 rounded-[14px] border border-[var(--bv-line)] bg-[var(--bv-s1)] px-1.5 py-2.5 text-center transition-colors duration-200 hover:bg-[var(--bv-s2)] active:scale-[0.97]"
+            >
+              <Cerchio valore={m} testo={formatMedia(m)} dimensione={46} />
+              <span className="line-clamp-2 w-full text-[0.72rem] leading-tight font-semibold break-words">{nome(materia)}</span>
+            </motion.button>
+          );
+        })}
+      </div>
+      {/* desktop: una card per materia con l'andamento */}
+      <div className="hidden items-start gap-2.5 md:grid md:grid-cols-2 xl:grid-cols-3">
         {materie.map(([materia, voti]) => {
           const m = media(voti);
           const colore = coloreMateria(materia, colori);
@@ -587,7 +676,7 @@ export function PaginaVoti({
               type="button"
               onClick={() => apri(materia)}
               aria-label={`${nome(materia)}, media ${formatMedia(m)}, ${conta(voti.length)}. Apri il dettaglio`}
-              className="group relative flex flex-col gap-3 overflow-hidden rounded-[16px] border border-[var(--bv-line)] bg-[var(--bv-s1)] px-4 py-3 text-left transition-all duration-200 hover:border-white/15 active:scale-[0.99]"
+              className="group relative flex flex-col gap-3 overflow-hidden rounded-[16px] border border-[var(--bv-line)] bg-[var(--bv-s1)] px-4 py-3 text-left transition-colors duration-200 hover:border-white/15 active:scale-[0.99]"
             >
               <span className="flex items-center gap-3">
                 <Cerchio valore={m} testo={formatMedia(m)} dimensione={52} />
@@ -604,8 +693,7 @@ export function PaginaVoti({
             </button>
           );
         })}
-      </div>
-    </Pagina>
+      </div>    </Pagina>
   );
 }
 
@@ -656,7 +744,7 @@ function InfoTessera({
   onApri?: () => void;
   etichettaApri?: string;
 }) {
-  const base = "flex min-w-0 flex-col gap-1 rounded-[16px] border border-[var(--bv-line)] bg-[var(--bv-s1)] p-3 text-left";
+  const base = "flex min-w-0 flex-col gap-0.5 rounded-[14px] border border-[var(--bv-line)] bg-[var(--bv-s1)] p-2.5 text-left md:gap-1 md:rounded-[16px] md:p-3";
   const intestazione = (
     <div className="flex items-center justify-between gap-2">
       <p className="text-[0.78rem] font-semibold text-[var(--bv-mu)]">{titolo}</p>
@@ -684,6 +772,68 @@ function InfoTessera({
   );
 }
 
+/**
+ * Voce di un elenco dentro una materia. Su telefono il testo sta su 2 righe e, se è più lungo
+ * (o c'è altro da vedere), compare "Mostra tutto" come nella home; da `md` in su mostra sempre tutto.
+ */
+function VoceEspandibile({
+  titolo,
+  anteprima,
+  attenuata,
+  dettaglio,
+}: {
+  titolo: string;
+  anteprima: string;
+  /** Testo grigio (es. "Argomento non indicato") */
+  attenuata?: boolean;
+  /** Il resto: docente, ore, altre lezioni */
+  dettaglio?: ReactNode;
+}) {
+  const [aperta, setAperta] = useState(false);
+  const [troncato, setTroncato] = useState(false);
+  const ref = useRef<HTMLParagraphElement>(null);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || aperta) return;
+    const misura = () => setTroncato(el.scrollHeight > el.clientHeight + 1);
+    misura();
+    const osserva = new ResizeObserver(misura);
+    osserva.observe(el);
+    return () => osserva.disconnect();
+  }, [anteprima, aperta]);
+
+  const espandibile = troncato || aperta || Boolean(dettaglio);
+  return (
+    <li className="rounded-[12px] border border-[var(--bv-line)] bg-[var(--bv-s1)] md:rounded-[14px]">
+      <button
+        type="button"
+        disabled={!espandibile}
+        aria-expanded={espandibile ? aperta : undefined}
+        onClick={() => setAperta((v) => !v)}
+        className="block w-full min-w-0 px-2.5 py-2 text-left md:pointer-events-none md:px-3 md:py-2.5"
+      >
+        <span className="block text-[0.85rem] leading-tight font-semibold md:text-[0.9rem]">{titolo}</span>
+        <p
+          ref={ref}
+          className={cn(
+            "mt-0.5 text-[0.8rem] leading-snug break-words text-[var(--bv-mu)] md:text-[0.9rem]",
+            !attenuata && "md:text-[var(--bv-tx)]",
+            !aperta && "line-clamp-2 md:line-clamp-none",
+          )}
+        >
+          {anteprima}
+        </p>
+        {dettaglio && <span className={cn("block", !aperta && "hidden md:block")}>{dettaglio}</span>}
+        {espandibile && (
+          <span className="mt-0.5 block text-[0.72rem] font-semibold text-[var(--bv-tx)] md:hidden">
+            {aperta ? "Mostra meno" : "Mostra tutto"}
+          </span>
+        )}
+      </button>
+    </li>
+  );
+}
 export function PaginaMaterie({
   dati,
   colori,
@@ -783,26 +933,26 @@ export function PaginaMaterie({
         contenutoRef={contenuto}
         vuota={false}
       >
-        <div className="grid shrink-0 grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-2.5">
+        <div className="grid shrink-0 grid-cols-2 gap-2 md:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] md:gap-2.5">
           <InfoTessera
             titolo="Media"
             onApri={voti.length > 0 ? () => setInVoti(true) : undefined}
             etichettaApri={`Media ${formatMedia(m)}. Apri i voti di ${nome(materia)}`}
           >
             <div className="flex items-center gap-3">
-              <Cerchio valore={m} testo={formatMedia(m)} dimensione={52} />
+              <Cerchio valore={m} testo={formatMedia(m)} dimensione={40} dimensioneMd={52} />
               <p className={PICCOLO}>{voti.length === 0 ? "Nessun voto" : conta(voti.length)}</p>
             </div>
           </InfoTessera>
           <InfoTessera titolo="Ore svolte">
-            <p className="text-[1.6rem] leading-none font-bold" style={{ fontFamily: "var(--font-display)", color: colore }}>
+            <p className="text-[1.3rem] leading-none font-bold md:text-[1.6rem]" style={{ fontFamily: "var(--font-display)", color: colore }}>
               {lezioni.length}
             </p>
             <p className={PICCOLO}>
               {elenco[0] ? `Ultima: ${formatData(elenco[0].lezione.data)}` : "Nessuna lezione"}
             </p>
           </InfoTessera>
-          <InfoTessera titolo="Prossimo compito o evento">
+          <InfoTessera titolo="Prossimo compito o evento" className="col-span-2 md:col-span-1">
             {eventi === undefined ? (
               <p className={PICCOLO}>Non disponibile</p>
             ) : prossimo ? (
@@ -816,7 +966,7 @@ export function PaginaMaterie({
           </InfoTessera>
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-baseline gap-x-4 gap-y-1 rounded-[16px] border border-[var(--bv-line)] bg-[var(--bv-s1)] px-4 py-2.5">
+        <div className="flex shrink-0 flex-wrap items-baseline gap-x-4 gap-y-1 rounded-[14px] border border-[var(--bv-line)] bg-[var(--bv-s1)] px-3 py-2 md:rounded-[16px] md:px-4 md:py-2.5">
           <p className="text-[0.78rem] font-semibold text-[var(--bv-mu)]">{docenti.length === 1 ? "Docente" : "Docenti"}</p>
           <p className={cn("min-w-0 flex-1 text-[0.9rem] break-words", docenti.length === 0 && "text-[var(--bv-mu)]")}>
             {docenti.length === 0
@@ -847,7 +997,7 @@ export function PaginaMaterie({
                 aria-pressed={attivo}
                 onClick={() => setSezione(chiave)}
                 className={cn(
-                  "rounded-[12px] border px-3.5 py-2 text-[0.85rem] font-semibold transition-colors active:scale-[0.97]",
+                  "rounded-[10px] border px-3 py-1.5 text-[0.8rem] font-semibold transition-colors active:scale-[0.97] md:rounded-[12px] md:px-3.5 md:py-2 md:text-[0.85rem]",
                   attivo
                     ? "border-transparent bg-[var(--bv-tx)] text-[var(--bv-bg)]"
                     : "border-[var(--bv-line)] bg-[var(--bv-s2)] text-[var(--bv-mu)] hover:bg-[var(--bv-s3)] hover:text-[var(--bv-tx)]",
@@ -860,38 +1010,34 @@ export function PaginaMaterie({
         </div>
 
         {sezione === "lezioni" ? (
-          <ul className="space-y-2">
-            {elenco.map(({ lezione: l, ore }) => (
-              <li
-                key={`${l.data}|${l.argomento ?? ""}|${l.docente ?? ""}`}
-                className="rounded-[14px] border border-[var(--bv-line)] bg-[var(--bv-s1)] px-3 py-2.5"
-              >
-                <p className="text-[0.9rem] font-semibold">{formatData(l.data)}</p>
-                <p className={cn("text-[0.9rem] break-words", !l.argomento && "text-[var(--bv-mu)]")}>
-                  {l.argomento || "Argomento non indicato"}
-                </p>
-                <p className={PICCOLO}>{[l.docente ? nomeDocente(l.docente) : undefined, ore > 1 ? contaOre(ore) : undefined].filter(Boolean).join(" · ")}</p>
-              </li>
-            ))}
-          </ul>
-        ) : (
+          <ul className="space-y-1.5 md:space-y-2">
+            {elenco.map(({ lezione: l, ore }) => {
+              const info = [l.docente ? nomeDocente(l.docente) : undefined, ore > 1 ? contaOre(ore) : undefined].filter(Boolean).join(" · ");
+              return (
+                <VoceEspandibile
+                  key={`${l.data}|${l.argomento ?? ""}|${l.docente ?? ""}`}
+                  titolo={formatData(l.data)}
+                  anteprima={l.argomento || "Argomento non indicato"}
+                  attenuata={!l.argomento}
+                  dettaglio={info ? <span className={cn(PICCOLO, "block")}>{info}</span> : undefined}
+                />
+              );
+            })}
+          </ul>        ) : (
           <>
             {verificheProgramma.length > 0 && (
               <>
                 <p className="mt-1 text-[0.85rem] font-semibold text-[var(--bv-mu)]">In programma</p>
-                <ul className="space-y-2">
+                <ul className="space-y-1.5 md:space-y-2">
                   {verificheProgramma.map((e) => (
-                    <li
+                    <VoceEspandibile
                       key={`${e.data}|${e.titolo}`}
-                      className="rounded-[14px] border border-[var(--bv-line)] bg-[var(--bv-s1)] px-3 py-2.5"
-                    >
-                      <p className="text-[0.9rem] font-semibold">{formatData(e.data)}</p>
-                      <p className="text-[0.9rem] break-words">{e.titolo}</p>
-                      {e.tipo && <p className={PICCOLO}>{e.tipo}</p>}
-                    </li>
+                      titolo={formatData(e.data)}
+                      anteprima={e.titolo}
+                      dettaglio={e.tipo ? <span className={cn(PICCOLO, "block")}>{e.tipo}</span> : undefined}
+                    />
                   ))}
-                </ul>
-              </>
+                </ul>              </>
             )}
             {giorniVerifica.length === 0 && verificheProgramma.length === 0 ? (
               <p className="rounded-[16px] border border-dashed border-[var(--bv-line)] px-6 py-8 text-center text-[0.9rem] text-[var(--bv-mu)]">
@@ -901,7 +1047,7 @@ export function PaginaMaterie({
               giorniVerifica.length > 0 && (
                 <>
                   <p className="mt-1 text-[0.85rem] font-semibold text-[var(--bv-mu)]">Svolte</p>
-                  <ul className="space-y-2">
+                  <ul className="space-y-1.5 md:space-y-2">
                     {giorniVerifica.map((giorno) => {
                       const delGiorno = elenco.filter((e) => e.lezione.data === giorno);
                       const conArgomento = delGiorno.filter((e) => e.lezione.argomento?.trim());
@@ -914,34 +1060,47 @@ export function PaginaMaterie({
                         ),
                       ];
                       const docenteGiorno = delGiorno.find((e) => e.lezione.docente)?.lezione.docente;
+                      const riga = (docente?: string, ore = 1) =>
+                        [docente ? nomeDocente(docente) : undefined, ore > 1 ? contaOre(ore) : undefined].filter(Boolean).join(" · ");
+
+                      if (conArgomento.length > 0) {
+                        const [primo, ...altri] = conArgomento;
+                        const infoPrimo = riga(primo.lezione.docente, primo.ore);
+                        return (
+                          <VoceEspandibile
+                            key={giorno}
+                            titolo={formatData(giorno)}
+                            anteprima={primo.lezione.argomento ?? ""}
+                            dettaglio={
+                              <>
+                                {infoPrimo && <span className={cn(PICCOLO, "block")}>{infoPrimo}</span>}
+                                {altri.map(({ lezione: l, ore }) => (
+                                  <span key={`${l.argomento}|${l.docente ?? ""}`} className="mt-1 block">
+                                    <span className="block text-[0.8rem] break-words text-[var(--bv-mu)] md:text-[0.9rem] md:text-[var(--bv-tx)]">{l.argomento}</span>
+                                    <span className={cn(PICCOLO, "block")}>{riga(l.docente, ore)}</span>
+                                  </span>
+                                ))}
+                              </>
+                            }
+                          />
+                        );
+                      }
                       return (
-                        <li
+                        <VoceEspandibile
                           key={giorno}
-                          className="rounded-[14px] border border-[var(--bv-line)] bg-[var(--bv-s1)] px-3 py-2.5"
-                        >
-                          <p className="text-[0.9rem] font-semibold">{formatData(giorno)}</p>
-                          {conArgomento.length > 0 ? (
-                            conArgomento.map(({ lezione: l, ore }) => (
-                              <div key={`${l.argomento}|${l.docente ?? ""}`}>
-                                <p className="text-[0.9rem] break-words">{l.argomento}</p>
-                                <p className={PICCOLO}>
-                                  {[l.docente ? nomeDocente(l.docente) : undefined, ore > 1 ? contaOre(ore) : undefined]
-                                    .filter(Boolean)
-                                    .join(" · ")}
-                                </p>
-                              </div>
-                            ))
-                          ) : (
+                          titolo={formatData(giorno)}
+                          anteprima={daiVoti[0] ?? "Verifica"}
+                          dettaglio={
                             <>
-                              {daiVoti.map((testo) => (
-                                <p key={testo} className="text-[0.9rem] break-words">
+                              {daiVoti.slice(1).map((testo) => (
+                                <span key={testo} className="block text-[0.8rem] break-words text-[var(--bv-mu)] md:text-[0.9rem] md:text-[var(--bv-tx)]">
                                   {testo}
-                                </p>
+                                </span>
                               ))}
-                              {docenteGiorno && <p className={PICCOLO}>{nomeDocente(docenteGiorno)}</p>}
+                              {docenteGiorno && <span className={cn(PICCOLO, "block")}>{nomeDocente(docenteGiorno)}</span>}
                             </>
-                          )}
-                        </li>
+                          }
+                        />
                       );
                     })}
                   </ul>
@@ -956,21 +1115,25 @@ export function PaginaMaterie({
 
   return (
     <Pagina titolo="Materie" riepilogo={`${materie.length} materie`} vuota={materie.length === 0} contenutoRef={contenuto}>
-      <div className="grid items-start gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
-        {materie.map(([materia, lezioni]) => {
+      <div className="grid auto-rows-fr grid-cols-2 items-stretch gap-2 md:auto-rows-auto md:items-start md:gap-2.5 xl:grid-cols-3">
+        {materie.map(([materia, lezioni], i) => {
           const { docenti, prossimo } = infoMateria(materia, lezioni);
           const colore = coloreMateria(materia, colori);
           return (
-            <button
+            <motion.button
+              {...entrata(i)}
               key={materia}
               type="button"
               onClick={() => apri(materia)}
               aria-label={`${nome(materia)}, ${contaOre(lezioni.length)} svolte. Apri il dettaglio`}
               style={{ "--c": colore } as CSSProperties}
-              className="group relative flex items-center gap-3 overflow-hidden rounded-[16px] border border-[var(--bv-line)] bg-[var(--bv-s1)] px-4 py-3 text-left transition-all duration-200 before:absolute before:top-2.5 before:bottom-2.5 before:left-0 before:w-1 before:rounded-r before:bg-[var(--c)] hover:border-white/15 active:scale-[0.99]"
+              className="group flex items-center gap-3 rounded-[14px] border border-[var(--bv-line)] bg-[var(--bv-s1)] px-3 py-2.5 text-left transition-colors duration-200 hover:border-[color-mix(in_srgb,var(--c)_45%,var(--bv-line))] active:scale-[0.99] md:rounded-[16px] md:px-4 md:py-3"
             >
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-semibold">{nome(materia)}</span>
+                <span className="flex items-center gap-2">
+                  <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--c)]" />
+                  <span className="min-w-0 truncate text-[0.88rem] font-semibold md:text-[1rem]">{nome(materia)}</span>
+                </span>
                 {docenti.length > 0 && <span className={cn(PICCOLO, "block truncate")}>{docenti.map(nomeDocente).join(", ")}</span>}
                 <span className={cn(PICCOLO, "block")}>{contaOre(lezioni.length)} svolte</span>
                 {prossimo && (
@@ -981,9 +1144,9 @@ export function PaginaMaterie({
               </span>
               <HugeiconsIcon
                 icon={ArrowRight01Icon}
-                className="h-[18px] w-[18px] shrink-0 text-[var(--bv-mu)] transition-transform duration-200 group-hover:translate-x-0.5"
+                className="hidden h-[18px] w-[18px] shrink-0 text-[var(--bv-mu)] transition-transform duration-200 group-hover:translate-x-0.5 md:block"
               />
-            </button>
+            </motion.button>
           );
         })}
       </div>
@@ -1065,13 +1228,14 @@ function RigaApribile({
   children: ReactNode;
 }) {
   return (
-    <button
+    <motion.button
+      {...entrata()}
       type="button"
       onClick={onApri}
       aria-label={`${etichetta}. Apri il dettaglio`}
       style={{ "--c": colore } as CSSProperties}
       className={cn(
-        "group relative flex w-full shrink-0 items-center gap-3 overflow-hidden rounded-[16px] border border-[var(--bv-line)] bg-[var(--bv-s1)] px-4 py-3 text-left transition-all duration-200 before:absolute before:top-2.5 before:bottom-2.5 before:left-0 before:w-1 before:rounded-r before:bg-[var(--c)] hover:border-white/15 active:scale-[0.99]",
+        "group flex w-full shrink-0 items-center gap-3 rounded-[16px] border border-[var(--bv-line)] bg-[var(--bv-s1)] px-4 py-3 text-left transition-colors duration-200 hover:border-[color-mix(in_srgb,var(--c)_45%,var(--bv-line))] active:scale-[0.99]",
         evidenzia && "border-[color-mix(in_srgb,var(--bv-red)_50%,var(--bv-line))]",
       )}
     >
@@ -1081,7 +1245,7 @@ function RigaApribile({
         icon={ArrowRight01Icon}
         className="h-[18px] w-[18px] shrink-0 text-[var(--bv-mu)] transition-transform duration-200 group-hover:translate-x-0.5"
       />
-    </button>
+    </motion.button>
   );
 }
 
@@ -1132,7 +1296,11 @@ function FiltroBottoni<T extends string>({
   etichetta: string;
 }) {
   return (
-    <div role="group" aria-label={etichetta} className="flex shrink-0 flex-wrap gap-2">
+    <div
+      role="group"
+      aria-label={etichetta}
+      className="flex shrink-0 gap-1.5 overflow-x-auto [scrollbar-width:none] md:flex-wrap md:gap-2 md:overflow-visible [&::-webkit-scrollbar]:hidden"
+    >
       {voci.map((v) => {
         const attivo = scelto === v.chiave;
         return (
@@ -1142,7 +1310,7 @@ function FiltroBottoni<T extends string>({
             aria-pressed={attivo}
             onClick={() => onScegli(v.chiave)}
             className={cn(
-              "rounded-[12px] border px-3.5 py-2 text-[0.85rem] font-semibold transition-colors active:scale-[0.97]",
+              "shrink-0 grow rounded-[10px] border px-2.5 py-1.5 text-[0.78rem] font-semibold whitespace-nowrap transition-colors active:scale-[0.97] md:grow-0 md:rounded-[12px] md:px-3.5 md:py-2 md:text-[0.85rem]",
               attivo
                 ? "border-transparent bg-[var(--bv-tx)] text-[var(--bv-bg)]"
                 : "border-[var(--bv-line)] bg-[var(--bv-s2)] text-[var(--bv-mu)] hover:bg-[var(--bv-s3)] hover:text-[var(--bv-tx)]",
@@ -1672,7 +1840,28 @@ export function PaginaBacheca({
   return (
     <Pagina
       titolo="Bacheca"
-      riepilogo={nuove > 0 ? `${nuove} da leggere` : undefined}
+      riepilogo={
+        bacheca.length > 0 ? (
+          <>
+            {/* telefono: una riga corta */}
+            <span className="whitespace-nowrap text-[0.8rem] md:hidden">
+              {[`${nuove} da leggere`, `${conAllegati} allegati`, inAttesa > 0 ? `${inAttesa} consenso` : ""]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+            <span className="hidden md:inline">
+              {[
+                `${bacheca.length} ${bacheca.length === 1 ? "comunicazione" : "comunicazioni"}`,
+                `${nuove} da leggere`,
+                `${conAllegati} con ${conAllegati === 1 ? "allegato" : "allegati"}`,
+                inAttesa > 0 ? `${inAttesa} da dare il consenso` : "",
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+          </>
+        ) : undefined
+      }
       mancante={dati.mancanti.includes("bacheca")}
       vuota={bacheca.length === 0}
       contenutoRef={contenuto}
@@ -1682,10 +1871,10 @@ export function PaginaBacheca({
         scelto={filtro}
         onScegli={setFiltro}
         voci={[
-          { chiave: "tutte", titolo: `Tutte (${bacheca.length})` },
-          { chiave: "nuove", titolo: `Da leggere (${nuove})` },
-          { chiave: "allegati", titolo: `Con allegati (${conAllegati})` },
-          ...(inAttesa > 0 ? [{ chiave: "consenso" as const, titolo: `Consenso da dare (${inAttesa})` }] : []),
+          { chiave: "tutte", titolo: "Tutte" },
+          { chiave: "nuove", titolo: "Da leggere" },
+          { chiave: "allegati", titolo: "Con allegati" },
+          ...(inAttesa > 0 ? [{ chiave: "consenso" as const, titolo: "Consenso da dare" }] : []),
         ]}
       />
       {mostrate.length === 0 && (

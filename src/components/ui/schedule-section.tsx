@@ -15,6 +15,8 @@ import {
   Clock01Icon,
   ListViewIcon,
 } from "@hugeicons/core-free-icons";
+import { motion } from "motion/react";
+import { entrata } from "@/components/ui/animazioni";
 import { cn } from "@/lib/utils";
 
 export type VistaSezione = "orario" | "eventi";
@@ -339,20 +341,67 @@ function rigaRegistro(
   };
 }
 
+/** Descrizione di una riga: su telefono 2 righe e, se è più lunga, si apre toccandola; su desktop 3 righe (o per intero se `completo`) */
+function TestoRiga({ testi, completo, barrato }: { testi: string[]; completo?: boolean; barrato: boolean }) {
+  const [aperto, setAperto] = useState(false);
+  const [troncato, setTroncato] = useState(false);
+  const ref = useRef<HTMLParagraphElement>(null);
+  const testo = testi.join("\n");
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || aperto) return;
+    const misura = () => setTroncato(el.scrollHeight > el.clientHeight + 1);
+    misura();
+    const osserva = new ResizeObserver(misura);
+    osserva.observe(el);
+    return () => osserva.disconnect();
+  }, [testo, aperto]);
+
+  if (!testo) return <div className="hidden md:block" />;
+  const espandibile = troncato || aperto;
+
+  return (
+    <button
+      type="button"
+      disabled={!espandibile}
+      aria-expanded={espandibile ? aperto : undefined}
+      onClick={() => setAperto((v) => !v)}
+      className={cn(
+        "mt-0.5 block w-full min-w-0 text-left text-[0.8rem] leading-[1.35] text-[var(--bv-mu)] md:pointer-events-none md:mt-0 md:space-y-1 md:rounded-[10px] md:bg-[color-mix(in_srgb,var(--bv-tx)_7%,transparent)] md:px-2.5 md:py-1.5 md:text-[0.84rem] md:text-[color-mix(in_srgb,var(--bv-tx)_50%,var(--bv-s1))]",
+        espandibile && "cursor-pointer",
+        barrato && "line-through decoration-[1.5px]",
+      )}
+    >
+      <p ref={ref} className={cn("break-words whitespace-pre-line", !aperto && "line-clamp-2", completo ? "md:line-clamp-none" : "md:line-clamp-3")}>
+        {testo}
+      </p>
+      {espandibile && (
+        <span className="mt-0.5 block text-[0.72rem] font-semibold text-[var(--bv-tx)] no-underline md:hidden">
+          {aperto ? "Mostra meno" : "Mostra tutto"}
+        </span>
+      )}
+    </button>
+  );
+}
 function Riga({
   riga,
+  indice = 0,
   onToggleFatto,
 }: {
   riga: RigaItem;
+  /** Posizione nell'elenco: scagliona l'entrata */
+  indice?: number;
   onToggleFatto: (id: string) => void;
 }) {
   const { compitoId, fatto } = riga;
 
   return (
-    <article
+    <motion.article
+      {...entrata(indice)}
       style={{ "--c": riga.colore } as CSSProperties}
       className={cn(
-        "relative grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] md:grid-cols-[auto_minmax(0,17rem)_minmax(0,1fr)_auto] md:gap-x-6 items-center gap-3 overflow-hidden rounded-[16px] border border-[var(--bv-line)] bg-[var(--bv-s1)] py-2.5 pr-3 pl-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] transition-all duration-200 before:absolute before:top-2.5 before:bottom-2.5 before:left-0 before:w-1 before:rounded-r before:bg-[var(--c)] hover:border-[var(--bv-mu)]",
+        "relative grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] md:grid-cols-[auto_minmax(0,17rem)_minmax(0,1fr)_auto] md:gap-x-6 items-center gap-2.5 rounded-[14px] border border-[var(--bv-line)] bg-[var(--bv-s1)] px-2.5 py-2 transition-colors md:gap-3 md:rounded-[16px] md:px-3 md:py-2.5 duration-200 hover:border-[color-mix(in_srgb,var(--c)_45%,var(--bv-line))]",
         riga.evidenzia && "border-[color-mix(in_srgb,var(--bv-red)_50%,var(--bv-line))]",
         fatto && "opacity-55",
       )}
@@ -365,7 +414,7 @@ function Riga({
           color: `color-mix(in srgb, ${riga.colore} 70%, var(--bv-tx))`,
           fontFamily: "var(--font-display)",
         }}
-        className="grid h-9 w-9 place-items-center rounded-[11px] text-[0.95rem] leading-none font-bold"
+        className="grid h-8 w-8 place-items-center rounded-[10px] text-[0.85rem] leading-none font-bold md:h-9 md:w-9 md:rounded-[11px] md:text-[0.95rem]"
       >
         {riga.ora !== undefined ? (
           `${riga.ora}°`
@@ -379,28 +428,16 @@ function Riga({
         <div className="min-w-0 text-left">
           <h3
             className={cn(
-              "text-[1rem] leading-[1.25] font-semibold tracking-[-0.01em] text-[var(--bv-tx)]",
+              "text-[0.95rem] leading-tight font-semibold text-[var(--bv-tx)] md:text-[1rem] md:leading-[1.25] md:tracking-[-0.01em]",
               fatto && "line-through decoration-[1.5px]",
             )}
           >
             {riga.titolo}
+            {riga.aula && <span className="ml-1.5 text-[0.78rem] font-normal text-[var(--bv-mu)] md:ml-0 md:block md:text-[0.875rem]">Aula {riga.aula}</span>}
           </h3>
-          {riga.aula && <small className="text-[var(--bv-mu)]">Aula {riga.aula}</small>}
         </div>
-        <div
-          className={cn(
-            "mt-1.5 min-w-0 space-y-1 rounded-[10px] bg-[color-mix(in_srgb,var(--bv-tx)_7%,transparent)] px-2.5 py-1.5 text-left text-[0.84rem] leading-[1.35] text-[color-mix(in_srgb,var(--bv-tx)_50%,var(--bv-s1))] empty:hidden md:mt-0 md:empty:block md:empty:bg-transparent md:empty:p-0",
-            fatto && "line-through decoration-[1.5px]",
-          )}
-        >
-          {riga.testi.map((testo, i) => (
-            <p key={i} className={cn(!riga.testiCompleti && "line-clamp-3", "break-words")}>
-              {testo}
-            </p>
-          ))}
-        </div>
+        <TestoRiga testi={riga.testi} completo={riga.testiCompleti} barrato={Boolean(fatto)} />
       </div>
-
       <div className="flex items-center gap-3">
         {riga.etichette.length > 0 && (
           <div className="flex flex-col items-end gap-0.5">
@@ -434,7 +471,7 @@ function Riga({
           </button>
         )}
       </div>
-    </article>
+    </motion.article>
   );
 }
 
@@ -446,12 +483,12 @@ const SUBTITLE_CLASS = "text-[0.9rem] text-[var(--bv-mu)]";
 const PANEL_CLASS =
   "flex min-h-0 flex-1 flex-col overflow-hidden rounded-[28px] border border-[var(--bv-line)] bg-[var(--bv-bg)] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]";
 const PANEL_HEADER_CLASS =
-  "flex shrink-0 items-center justify-between gap-3 border-b border-[var(--bv-line)] px-4 py-3 md:px-5";
+  "flex shrink-0 items-center justify-between gap-3 border-b border-[var(--bv-line)] px-3 py-2.5 md:px-5 md:py-3";
 
 /* ---------- selettore giorni infinito ---------- */
 
-/** w-16 (64px) + gap-1.5 (6px) */
-const ITEM_W = 70;
+/** Spazio tra un giorno e l'altro (gap-1.5 = 6px); la larghezza del giorno dipende dallo schermo */
+const GAP_GIORNI = 6;
 /** Quanti giorni aggiungere ogni volta che si arriva vicino a un bordo */
 const CHUNK = 30;
 
@@ -505,6 +542,8 @@ function DayStrip({
   const ref = useRef<HTMLDivElement>(null);
   const prevFrom = useRef(range.from);
   const todayKey = keyOf(oggi);
+  /** Larghezza di un giorno + spazio (cambia tra telefono e desktop) */
+  const larghezzaGiorno = () => (ref.current?.firstElementChild as HTMLElement | null)?.offsetWidth ?? 40;
 
   const giorni = useMemo(
     () =>
@@ -518,7 +557,7 @@ function DayStrip({
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || prevFrom.current === range.from) return;
-    el.scrollLeft += (prevFrom.current - range.from) * ITEM_W;
+    el.scrollLeft += (prevFrom.current - range.from) * (larghezzaGiorno() + GAP_GIORNI);
     prevFrom.current = range.from;
   }, [range.from]);
 
@@ -563,9 +602,10 @@ function DayStrip({
 
   function handleScroll(e: React.UIEvent<HTMLDivElement>) {
     const el = e.currentTarget;
-    if (el.scrollLeft < ITEM_W * 10) {
+    const passo = larghezzaGiorno() + GAP_GIORNI;
+    if (el.scrollLeft < passo * 10) {
       setRange((r) => ({ ...r, from: r.from - CHUNK }));
-    } else if (el.scrollWidth - el.scrollLeft - el.clientWidth < ITEM_W * 10) {
+    } else if (el.scrollWidth - el.scrollLeft - el.clientWidth < passo * 10) {
       setRange((r) => ({ ...r, to: r.to + CHUNK }));
     }
   }
@@ -582,14 +622,14 @@ function DayStrip({
   const isOggiSelezionato = selectedKey === todayKey;
 
   return (
-    <div className="mb-1 flex shrink-0 items-center gap-2 pt-1 pb-3">
+    <div className="mb-1 flex shrink-0 items-center gap-1.5 pt-0.5 pb-2 md:gap-2 md:pt-1 md:pb-3">
       <button
         type="button"
         onClick={vaiAOggi}
         aria-label="Torna a oggi"
         title="Torna a oggi"
         className={cn(
-          "shrink-0 rounded-[14px] border px-4 py-2.5 text-[0.9rem] font-semibold transition-all duration-200 active:scale-95",
+          "shrink-0 rounded-[10px] border px-2.5 py-1.5 text-[0.78rem] font-semibold transition-colors duration-200 active:scale-95 md:rounded-[14px] md:px-4 md:py-2.5 md:text-[0.9rem]",
           isOggiSelezionato
             ? "border-transparent bg-[var(--bv-s2)] text-[var(--bv-mu)]"
             : "border-transparent bg-[var(--bv-red)] text-white hover:brightness-110",
@@ -602,9 +642,9 @@ function DayStrip({
         type="button"
         onClick={() => cambiaGiorno(-1)}
         aria-label="Giorno precedente"
-        className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] border border-[var(--bv-line)] bg-[var(--bv-s2)] transition-colors hover:bg-[var(--bv-s3)] active:scale-95"
+        className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] border border-[var(--bv-line)] bg-[var(--bv-s2)] transition-colors hover:bg-[var(--bv-s3)] active:scale-95 md:h-10 md:w-10 md:rounded-[12px]"
       >
-        <HugeiconsIcon icon={ArrowLeft01Icon} className="h-[18px] w-[18px]" />
+        <HugeiconsIcon icon={ArrowLeft01Icon} className="h-4 w-4 md:h-[18px] md:w-[18px]" />
       </button>
 
       <div
@@ -640,7 +680,7 @@ function DayStrip({
               aria-label={`${formatLongDate(d)}${haProve ? ", con una verifica" : ""}`}
               onClick={() => onSelectDate(d)}
               className={cn(
-                "w-16 shrink-0 rounded-[18px] border border-transparent pt-2.5 pb-2 text-center transition-all duration-200 active:scale-[0.96]",
+                "w-10 shrink-0 rounded-[12px] border border-transparent pt-1.5 pb-1 text-center transition-colors duration-200 active:scale-[0.96] md:w-16 md:rounded-[18px] md:pt-2.5 md:pb-2",
                 senzaLezioni && !isSel && "opacity-55",
                 !isSel &&
                   "text-[var(--bv-mu)] hover:border-[var(--bv-line)] hover:bg-[var(--bv-s1)] hover:text-[var(--bv-tx)]",
@@ -650,7 +690,7 @@ function DayStrip({
             >
               <small
                 className={cn(
-                  "block text-[0.78rem] font-medium",
+                  "block text-[0.68rem] font-medium md:text-[0.78rem]",
                   isToday && !isSel && "font-bold text-[var(--bv-red-tx)]",
                   isSel && "text-[var(--bv-bg)]",
                 )}
@@ -658,14 +698,14 @@ function DayStrip({
                 {labelGiorno}
               </small>
               <b
-                className="my-0.5 block text-[1.45rem] leading-[1.1] font-bold tracking-[-0.02em]"
+                className="block text-[1.05rem] leading-[1.2] font-bold md:my-0.5 md:text-[1.45rem] md:leading-[1.1] md:tracking-[-0.02em]"
                 style={{ fontFamily: "var(--font-display)" }}
               >
                 {d.getDate()}
               </b>
               <small
                 className={cn(
-                  "block h-3 text-[0.62rem] leading-3 font-semibold uppercase",
+                  "block h-2.5 text-[0.55rem] leading-[10px] font-semibold uppercase md:h-3 md:text-[0.62rem] md:leading-3",
                   isSel ? "text-[var(--bv-bg)]" : "text-[var(--bv-mu)]",
                 )}
               >
@@ -676,7 +716,7 @@ function DayStrip({
               <i
                 aria-hidden="true"
                 style={haProve ? { backgroundColor: coloreProva } : undefined}
-                className="mx-auto mt-0.5 block h-1.5 w-1.5 rounded-full"
+                className="mx-auto mt-0.5 block h-1 w-1 rounded-full md:h-1.5 md:w-1.5"
               />
             </button>
           );
@@ -687,9 +727,9 @@ function DayStrip({
         type="button"
         onClick={() => cambiaGiorno(1)}
         aria-label="Giorno successivo"
-        className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] border border-[var(--bv-line)] bg-[var(--bv-s2)] transition-colors hover:bg-[var(--bv-s3)] active:scale-95"
+        className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] border border-[var(--bv-line)] bg-[var(--bv-s2)] transition-colors hover:bg-[var(--bv-s3)] active:scale-95 md:h-10 md:w-10 md:rounded-[12px]"
       >
-        <HugeiconsIcon icon={ArrowRight01Icon} className="h-[18px] w-[18px]" />
+        <HugeiconsIcon icon={ArrowRight01Icon} className="h-4 w-4 md:h-[18px] md:w-[18px]" />
       </button>
 
       {trailing}
@@ -774,7 +814,10 @@ export function ScheduleSection({
 
   /* --- vista Eventi: solo le ore con compiti o verifiche --- */
   const compitiEVerifiche = (ev: EventoItem) => isProva(ev.tipo) || isCompito(ev.tipo);
-  const righeEventi: RigaItem[] = [
+  const righeEventi: RigaItem[] = !isFuturo
+    ? // giorni passati: niente agenda, solo le lezioni svolte con il loro argomento
+      lezioniOrdinate.filter((l) => Boolean(l.argomento)).map((l) => rigaRegistro(l, [], []))
+    : [
     ...lezioniOrdinate.flatMap((l) => {
       const collegati = (agenda.perLezione.get(l.id) ?? []).filter(compitiEVerifiche);
       const rilevante = Boolean(l.verifica) || Boolean(l.descrizione) || collegati.length > 0;
@@ -791,7 +834,7 @@ export function ScheduleSection({
   const contaEtichette = (righe: RigaItem[], tipo: string) =>
     righe.filter((r) => r.etichette.some((e) => e.testo === tipo)).length;
   const righeRiepilogo = vista === "eventi" ? righeEventi : righeOrario;
-  const mostraAgenda = vista === "eventi" || isFuturo;
+  const mostraAgenda = isFuturo;
   const nVerifiche = contaEtichette([...righeRiepilogo, ...(vista === "orario" ? righeExtra : [])], "Verifica");
   const nCompiti = righeRiepilogo.filter((r) => r.compitoId && !r.fatto).length;
 
@@ -800,7 +843,11 @@ export function ScheduleSection({
     riepilogo.push({ testo: conta(lezioniOrdinate.length, "ora di lezione", "ore di lezione") });
   }
   if (vista === "eventi" && righeEventi.length > 0) {
-    riepilogo.push({ testo: conta(righeEventi.length, "evento", "eventi") });
+    riepilogo.push(
+      isFuturo
+        ? { testo: conta(righeEventi.length, "evento", "eventi") }
+        : { testo: conta(righeEventi.length, "lezione", "lezioni") },
+    );
   }
   if (mostraAgenda) {
     if (nVerifiche > 0) riepilogo.push({ testo: conta(nVerifiche, "verifica", "verifiche"), rossa: true });
@@ -891,7 +938,7 @@ export function ScheduleSection({
           </div>
           {toggleVista}
         </div>
-        <div className="h-3 shrink-0" aria-hidden="true" />
+        <div className="h-2 shrink-0 md:h-3" aria-hidden="true" />
 
         {vuoto ? (
           <div className="mx-4 mb-4 rounded-[16px] border border-dashed border-[var(--bv-line)] px-6 py-8 text-center text-[0.9rem] text-[var(--bv-mu)] md:mx-5">
@@ -899,12 +946,14 @@ export function ScheduleSection({
               className="mb-1 block text-[1.05rem] leading-[1.2] font-bold text-[var(--bv-tx)]"
               style={{ fontFamily: "var(--font-display)" }}
             >
-              {vista === "eventi" ? "Nessun evento" : "Nessuna lezione"}
+              {vista === "eventi" && isFuturo ? "Nessun evento" : "Nessuna lezione"}
             </b>
             {vista === "eventi"
-              ? "Nessuna verifica o compito per questo giorno."
+              ? isFuturo
+        ? "Nessuna verifica o compito per questo giorno."
+        : "Nessuna lezione con un argomento per questo giorno."
               : "Giornata libera: niente orario da mostrare."}
-            {vista === "eventi" && prossimaProva && (
+            {vista === "eventi" && isFuturo && prossimaProva && (
               <span className="mt-2 block text-[0.92rem]">
                 Prossima prova: {prossimaProva.titolo} (
                 {formatRelEvent(prossimaProva.data, oggi)})
@@ -912,17 +961,17 @@ export function ScheduleSection({
             )}
           </div>
         ) : (
-          <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-4 pb-4 md:px-5">
-            {righe.map((riga) => (
-              <Riga key={riga.id} riga={riga} onToggleFatto={onToggleFatto} />
+          <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-3 pb-3 md:gap-2.5 md:px-5 md:pb-4">
+            {righe.map((riga, i) => (
+              <Riga key={riga.id} riga={riga} indice={i} onToggleFatto={onToggleFatto} />
             ))}
             {extra.length > 0 && (
               <>
                 <h2 className="mt-1 shrink-0 text-[0.82rem] font-semibold text-[var(--bv-mu)]">
                   {isFuturo ? "Altro in agenda" : "Altri voti e note"}
                 </h2>
-                {extra.map((riga) => (
-                  <Riga key={riga.id} riga={riga} onToggleFatto={onToggleFatto} />
+                {extra.map((riga, i) => (
+                  <Riga key={riga.id} riga={riga} indice={righe.length + i} onToggleFatto={onToggleFatto} />
                 ))}
               </>
             )}
