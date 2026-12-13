@@ -27,6 +27,17 @@ export class WrongCredentialsError extends Error {
   }
 }
 
+/** ClasseViva ha risposto, ma non con un errore di credenziali (blocco, troppe richieste, ecc.) */
+export class ClasseVivaRifiutataError extends Error {
+  readonly status: number;
+
+  constructor(status: number) {
+    super(`ClasseViva ha rifiutato la richiesta (${status})`);
+    this.name = "ClasseVivaRifiutataError";
+    this.status = status;
+  }
+}
+
 export class ProfileSelectionError extends Error {
   constructor(message = "Profilo studente non valido.") {
     super(message);
@@ -122,7 +133,17 @@ export async function loginClasseViva(
     }
 
     const rawText = await loginRes.text();
-    if (!loginRes.ok || rawText.includes("WrongCredentials") || !rawText.includes("token")) {
+    const credenzialiErrate =
+      rawText.includes("WrongCredentials") ||
+      /authentication failed/i.test(rawText) ||
+      loginRes.status === 401 ||
+      loginRes.status === 422;
+    // 403/429 e simili non dicono che la password è sbagliata: di solito è un blocco della richiesta
+    if (!loginRes.ok && !credenzialiErrate) {
+      console.error("[classeviva login]", loginRes.status, rawText.slice(0, 200));
+      throw new ClasseVivaRifiutataError(loginRes.status);
+    }
+    if (!loginRes.ok || credenzialiErrate || !rawText.includes("token")) {
       throw new WrongCredentialsError("Credenziali ClasseViva non valide.");
     }
 

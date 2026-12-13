@@ -1,5 +1,6 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import {
+  ClasseVivaRifiutataError,
   loginClasseViva,
   ProfileSelectionError,
   WrongCredentialsError,
@@ -76,6 +77,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
     if (err instanceof ProfileSelectionError) {
       return res.status(400).json({ error: err.message });
+    }
+    if (err instanceof ClasseVivaRifiutataError) {
+      console.error("[/api/login] richiesta rifiutata", err.status);
+      return res.status(502).json({
+        error: `ClasseViva ha rifiutato la richiesta dal server (codice ${err.status}). Riprova più tardi.`,
+      });
     }
     console.error("[/api/login error]", err);
     return res.status(502).json({
