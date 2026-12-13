@@ -1,0 +1,13 @@
+{
+  "name": "RegistroPlus",
+  "short_name": "RegistroPlus",
+  "description": "Orario, compiti, verifiche e interrogazioni da ClasseViva",
+  "lang": "it",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f0607",
+  "theme_color": "#0f0607",
+  "icons": []
+}
